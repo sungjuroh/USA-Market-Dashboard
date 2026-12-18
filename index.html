@@ -1,309 +1,820 @@
 <!DOCTYPE html>
 <html lang="ko" data-theme="dark">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<title>데일리 미국 증시 스터디 대시보드</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<style>
-  :root{--bg:#0b1120;--elev:#111827;--card:#161f33;--bd:#26334d;--txt:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--up:#22c55e;--dn:#ef4444;--wn:#f59e0b;}
-  [data-theme="light"]{--bg:#f1f5f9;--elev:#fff;--card:#fff;--bd:#dbe3ee;--txt:#0f172a;--mut:#475569;--acc:#0284c7;--up:#16a34a;--dn:#dc2626;--wn:#d97706;}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;background:var(--bg);color:var(--txt);line-height:1.5}
-  .wrap{max-width:1360px;margin:0 auto;padding:14px 14px 48px}
-  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;background:var(--elev);border:1px solid var(--bd);border-radius:12px;margin-bottom:12px}
-  h1{font-size:1.1rem} .sub{font-size:.78rem;color:var(--mut)}
-  .btn{background:var(--card);color:var(--txt);border:1px solid var(--bd);padding:6px 11px;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer}
-  .btn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
-  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-  @media(min-width:1100px){.kpi-grid{grid-template-columns:repeat(8,1fr)}}
-  @media(max-width:560px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
-  .kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}
-  .kpi .lbl{font-size:.72rem;color:var(--mut)} .kpi .val{font-size:1rem;font-weight:800;margin:2px 0} .kpi .chg{font-size:.74rem;font-weight:700}
-  .up{color:var(--up)} .dn{color:var(--dn)} .wn{color:var(--wn)}
-  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;border-bottom:1px solid var(--bd)}
-  .tab-btn{background:transparent;color:var(--mut);border:none;padding:8px 13px;border-radius:8px;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap}
-  .tab-btn.active{background:var(--acc);color:#fff}
-  .panel{display:none} .panel.active{display:block}
-  .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:14px}
-  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
-  @media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
-  .g2 .card,.g3 .card{margin-bottom:0}
-  .chead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .ctitle{font-size:.95rem;font-weight:700}
-  .cbox{position:relative;height:270px} .cbox.tall{height:330px} .cbox.sm{height:210px}
-  .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
-  .scard{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:10px}
-  .gauge{margin-bottom:12px} .gmeta{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:4px}
-  .track{height:9px;background:var(--elev);border:1px solid var(--bd);border-radius:99px;overflow:hidden}
-  .fill{height:100%;border-radius:99px}
-  input[type=range]{width:100%;accent-color:var(--acc)}
-  input[type=text],input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--elev);color:var(--txt);margin-bottom:10px}
-  .res{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:10px;margin-top:8px}
-  .term{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:12px;margin-bottom:8px}
-  .today{font-size:.78rem;background:rgba(56,189,248,.12);padding:6px 8px;border-radius:6px;margin-top:6px}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>프로 미국 증시 스터디 대시보드</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{--bg:#0b1120;--elev:#111827;--card:#161f33;--card2:#1d2842;--bd:#26334d;--txt:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--accS:rgba(56,189,248,.14);--up:#22c55e;--upS:rgba(34,197,94,.14);--dn:#ef4444;--dnS:rgba(239,68,68,.14);--wn:#f59e0b;--wnS:rgba(245,158,11,.14);}
+    [data-theme="light"]{--bg:#f1f5f9;--elev:#fff;--card:#fff;--card2:#f8fafc;--bd:#dbe3ee;--txt:#0f172a;--mut:#475569;--acc:#0284c7;--accS:rgba(2,132,199,.1);--up:#16a34a;--upS:rgba(22,163,74,.12);--dn:#dc2626;--dnS:rgba(220,38,38,.12);--wn:#d97706;--wnS:rgba(217,119,6,.12);}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Segoe UI",sans-serif;background:var(--bg);color:var(--txt);line-height:1.5}
+    .wrap{max-width:1400px;margin:0 auto;padding:12px 14px 56px}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--elev);border:1px solid var(--bd);border-radius:12px;margin-bottom:10px}
+    h1{font-size:1.12rem;font-weight:800} .sub{font-size:.77rem;color:var(--mut)}
+    .btn{background:var(--card);color:var(--txt);border:1px solid var(--bd);padding:6px 11px;border-radius:8px;font-size:.79rem;font-weight:700;cursor:pointer;transition:.15s}
+    .btn:hover{border-color:var(--acc)} .btn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
+    .btn.danger{border-color:var(--dn);color:var(--dn)} .btn.upb{border-color:var(--up);color:var(--up)}
+    .badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:700;background:var(--accS);color:var(--acc)}
+    .badge.up{background:var(--upS);color:var(--up)} .badge.dn{background:var(--dnS);color:var(--dn)} .badge.wn{background:var(--wnS);color:var(--wn)}
+    .up{color:var(--up)} .dn{color:var(--dn)} .wn{color:var(--wn)}
+
+    /* Alert Banner */
+    #alertBanner{display:none;background:var(--dnS);border:1px solid var(--dn);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.82rem}
+    #alertBanner.show{display:block}
+
+    /* 8 KPI */
+    .kpi-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:12px}
+    @media(max-width:1180px){.kpi-grid{grid-template-columns:repeat(4,1fr)}}
+    @media(max-width:560px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+    .kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;cursor:pointer;transition:.15s}
+    .kpi:hover,.kpi.selected{border-color:var(--acc);transform:translateY(-1px)}
+    .kpi .lbl{font-size:.71rem;color:var(--mut);font-weight:600} .kpi .val{font-size:1rem;font-weight:800;margin:2px 0;font-variant-numeric:tabular-nums}
+    .kpi .chg{font-size:.74rem;font-weight:700}
+
+    /* Tabs */
+    .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;border-bottom:1px solid var(--bd)}
+    .tab-btn{background:transparent;color:var(--mut);border:none;padding:8px 14px;border-radius:8px;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap}
+    .tab-btn.active{background:var(--acc);color:#fff}
+    .panel{display:none} .panel.active{display:block}
+
+    .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:14px}
+    .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+    @media(max-width:920px){.g2,.g3{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+    .g2 .card,.g3 .card{margin-bottom:0}
+    .chead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .ctitle{font-size:.96rem;font-weight:800}
+    .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;background:var(--elev);border:1px solid var(--bd);border-radius:9px}
+    select,input[type=text],input[type=number]{background:var(--elev);color:var(--txt);border:1px solid var(--bd);border-radius:8px;padding:6px 9px;font-size:.82rem}
+    #tvChart{width:100%;height:390px;border-radius:9px;overflow:hidden;border:1px solid var(--bd)}
+    @media(max-width:640px){#tvChart{height:320px}}
+    .cbox{position:relative;height:270px} .cbox.tall{height:330px} .cbox.sm{height:210px}
+
+    .draw-list,.alert-list{display:grid;gap:6px;margin-top:8px}
+    .row-item{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:var(--elev);border:1px solid var(--bd);border-radius:8px;font-size:.8rem}
+    .story{padding:11px 13px;background:var(--elev);border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:8px;margin-bottom:8px}
+    .story.up{border-left-color:var(--up)} .story.dn{border-left-color:var(--dn)} .story.wn{border-left-color:var(--wn)}
+    .story h4{font-size:.88rem;margin-bottom:3px;color:var(--txt)} .story p{font-size:.81rem;color:var(--mut)}
+    .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px}
+    .scard{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:11px;cursor:pointer}
+    .scard:hover{border-color:var(--acc)}
+    table{width:100%;border-collapse:collapse;font-size:.82rem}
+    th,td{padding:9px 8px;border-bottom:1px solid var(--bd);text-align:left} th{color:var(--mut);font-size:.74rem}
+    .gauge{margin-bottom:12px} .gmeta{display:flex;justify-content:space-between;font-size:.8rem;font-weight:600;margin-bottom:4px}
+    .track{height:9px;background:var(--elev);border:1px solid var(--bd);border-radius:99px;overflow:hidden}
+    .fill{height:100%;border-radius:99px}
+    input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0 8px}
+    .res{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:10px;margin-top:6px}
+    .term{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:12px;margin-bottom:8px}
+    .today{font-size:.78rem;background:var(--accS);padding:6px 8px;border-radius:6px;margin-top:6px}
+    #loading{text-align:center;padding:48px;color:var(--mut)}
+  </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1>데일리 미국 증시 스터디 대시보드</h1>
-      <div class="sub" id="metaLine"></div>
+      <h1>프로 미국 증시 스터디 대시보드</h1>
+      <div class="sub" id="metaLine">데이터 로딩 중...</div>
     </div>
-    <button id="themeBtn" class="btn">☀️ 라이트</button>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="badge" id="aiBadge">AI 확인 중</span>
+      <button id="themeBtn" class="btn">☀️ 라이트</button>
+    </div>
   </header>
 
+  <div id="alertBanner"></div>
   <section class="kpi-grid" id="kpiBar"></section>
 
   <nav class="tabs">
-    <button class="tab-btn active" data-t="t1">1. 국채·지수·섹터</button>
-    <button class="tab-btn" data-t="t2">2. 마감 해부 & 체력</button>
-    <button class="tab-btn" data-t="t3">3. 관전 포인트</button>
-    <button class="tab-btn" data-t="t4">4. VIX·금리 계산기</button>
+    <button class="tab-btn active" data-t="t1">1. 장기 차트·선그리기·섹터</button>
+    <button class="tab-btn" data-t="t2">2. AI 뉴스 해설 &amp; 종목</button>
+    <button class="tab-btn" data-t="t3">3. 캘린더 &amp; 3대 시나리오</button>
+    <button class="tab-btn" data-t="t4">4. 매매·매크로 알림 &amp; 계산기</button>
     <button class="tab-btn" data-t="t5">5. 14대 용어 사전</button>
   </nav>
 
-  <section id="t1" class="panel active">
-    <div class="g2">
-      <div class="card">
-        <div class="chead"><div class="ctitle">미 국채 7개 만기 수익률</div>
-          <div><button class="btn active" id="ycBtn">수익률 곡선</button> <button class="btn" id="ysBtn">시계열</button></div>
-        </div>
-        <div class="cbox"><canvas id="cTr"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="chead"><div class="ctitle">6대 지수 등락률 (%)</div>
-          <div><button class="btn active" id="idDaily">일간</button> <button class="btn" id="idWk">주간(5일)</button></div>
-        </div>
-        <div class="cbox"><canvas id="cIdx"></canvas></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead"><div class="ctitle">S&amp;P 500 11개 섹터 ETF</div>
-        <div>
-          <button class="btn active" data-sf="all">전체</button>
-          <button class="btn" data-sf="up">상승</button>
-          <button class="btn" data-sf="down">하락</button>
-          <button class="btn" data-sf="defensive">방어</button>
-        </div>
-      </div>
-      <div class="cbox tall"><canvas id="cSec"></canvas></div>
-    </div>
-  </section>
+  <div id="loading">최신 확정 시장 데이터를 불러오는 중입니다...</div>
 
-  <section id="t2" class="panel">
-    <div class="g2">
+  <main id="appMain" style="display:none">
+    <!-- TAB 1 -->
+    <section id="t1" class="panel active">
       <div class="card">
-        <div class="chead"><div class="ctitle">장 마감 자동 요약</div></div>
-        <div id="autoSummary" style="display:grid;gap:8px;font-size:.85rem"></div>
-      </div>
-      <div class="card">
-        <div class="chead"><div class="ctitle">섹터 시장폭 &amp; S&amp;P 500 내부 체력</div></div>
-        <div class="cbox sm"><canvas id="cBr"></canvas></div>
-        <div id="gauges" style="margin-top:12px"></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead"><div class="ctitle">핵심 종목 · 레버리지 ETF</div>
-        <div>
-          <button class="btn active" data-stf="all">전체</button>
-          <button class="btn" data-stf="semi">반도체</button>
-          <button class="btn" data-stf="tech">빅테크</button>
-          <button class="btn" data-stf="etf">3배 ETF</button>
+        <div class="chead">
+          <div>
+            <div class="ctitle" id="chartTitle">전 기간 인터랙티브 차트 (드래그 스크롤 · 핀치 줌 · 선 그리기)</div>
+            <div class="sub" id="chartMeta"></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <select id="assetSel" aria-label="차트 종목 선택"></select>
+            <button class="btn" id="ma20Btn">MA20</button>
+            <button class="btn active" id="ma50Btn">MA50</button>
+            <button class="btn active" id="ma200Btn">MA200</button>
+          </div>
+        </div>
+
+        <!-- 기간 선택 바 -->
+        <div class="toolbar">
+          <span class="sub" style="font-weight:700">기간:</span>
+          <button class="btn" data-rng="3M">3개월</button>
+          <button class="btn" data-rng="6M">6개월</button>
+          <button class="btn active" data-rng="1Y">1년</button>
+          <button class="btn" data-rng="3Y">3년</button>
+          <button class="btn" data-rng="5Y">5년</button>
+          <button class="btn" data-rng="10Y">10년</button>
+          <button class="btn" data-rng="MAX">최초~현재(MAX)</button>
+          <span class="sub" style="margin-left:auto" id="drawHint">차트를 좌우로 드래그해 과거 추세를 탐색하세요.</span>
+        </div>
+
+        <!-- 선 그리기 툴바 -->
+        <div class="toolbar">
+          <span class="sub" style="font-weight:700">그리기:</span>
+          <button class="btn active" data-dmode="pan">👆 탐색</button>
+          <button class="btn" data-dmode="hline">➖ 수평선(터치)</button>
+          <button class="btn" data-dmode="trend">📐 추세선(2점)</button>
+          <select id="lineColor">
+            <option value="#f59e0b">노랑(지지/저항)</option>
+            <option value="#22c55e">초록(매수선)</option>
+            <option value="#ef4444">빨강(매도선)</option>
+            <option value="#38bdf8">하늘(메모)</option>
+          </select>
+          <input type="text" id="lineMemo" placeholder="선 메모 (예: 1차 매수)" style="width:130px" />
+          <input type="number" id="manualPrice" placeholder="가격 직접입력" step="any" style="width:110px" />
+          <button class="btn upb" id="addManualHline">+ 수평선</button>
+          <button class="btn" id="backupBtn" title="PC와 모바일 간 선·알림 백업/복원">💾 백업/복원</button>
+        </div>
+
+        <div id="tvChart"></div>
+
+        <!-- 저장된 선 목록 -->
+        <div style="margin-top:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="sub" style="font-weight:700">현재 종목에 저장된 선 (자동 저장됨)</span>
+            <button class="btn danger" id="clearDrawingsBtn">이 종목 선 모두 삭제</button>
+          </div>
+          <div id="drawList" class="draw-list"></div>
         </div>
       </div>
-      <div class="sgrid" id="stkGrid"></div>
-    </div>
-  </section>
 
-  <section id="t3" class="panel">
-    <div class="g3" id="scenarios"></div>
-  </section>
-
-  <section id="t4" class="panel">
-    <div class="g3">
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">VIX 내재 변동성 계산기</div>
-        <div class="sub">VIX: <b id="vDisp"></b></div>
-        <input type="range" id="vRng" min="10" max="50" step="0.01" />
-        <div class="sub">S&amp;P 500 기준가</div>
-        <input type="number" id="spxIn" step="0.01" />
-        <div class="res">
-          <div><div class="sub">일간 예상(1σ)</div><b id="vDay"></b></div>
-          <div><div class="sub">주간 예상(1σ)</div><b id="vWk"></b></div>
-          <div><div class="sub">월간 예상</div><b id="vMo"></b></div>
-          <div><div class="sub">일간 레인지</div><b id="vRg" style="font-size:.82rem"></b></div>
+      <div class="g2">
+        <div class="card">
+          <div class="chead">
+            <div class="ctitle">미 국채 7개 만기 수익률 (미 재무부 공식)</div>
+            <div><button class="btn active" id="ycBtn">수익률 곡선</button> <button class="btn" id="ysBtn">시계열</button></div>
+          </div>
+          <div class="cbox"><canvas id="cTr"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="chead">
+            <div class="ctitle">S&amp;P 500 11개 섹터 ETF (클릭 시 상단 차트 이동)</div>
+            <div>
+              <button class="btn active" data-sf="all">전체</button>
+              <button class="btn" data-sf="up">상승</button>
+              <button class="btn" data-sf="down">하락</button>
+              <button class="btn" data-sf="defensive">방어</button>
+            </div>
+          </div>
+          <div class="cbox"><canvas id="cSec"></canvas></div>
         </div>
       </div>
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">장단기 금리차 계산기</div>
-        <div class="sub">10Y: <b id="y10D"></b></div><input type="range" id="y10R" min="2" max="6.5" step="0.01" />
-        <div class="sub">2Y: <b id="y2D"></b></div><input type="range" id="y2R" min="2" max="6.5" step="0.01" />
-        <div class="sub">3M: <b id="y3mD"></b></div><input type="range" id="y3mR" min="2" max="6.5" step="0.01" />
-        <div class="res">
-          <div><div class="sub">10Y - 2Y</div><b id="sp102"></b></div>
-          <div><div class="sub">10Y - 3M</div><b id="sp103"></b></div>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="t2" class="panel">
+      <div class="g2">
+        <div class="card">
+          <div class="chead">
+            <div class="ctitle">AI 장 마감 뉴스 해설</div>
+            <span class="badge" id="aiHeadlineBadge">핵심 분석</span>
+          </div>
+          <div id="aiHeadline" style="font-weight:800;font-size:.95rem;margin-bottom:10px"></div>
+          <div id="aiDrivers"></div>
+          <details style="margin-top:10px">
+            <summary class="sub" style="cursor:pointer;font-weight:700">수집된 원문 뉴스 헤드라인 보기</summary>
+            <ul id="newsList" style="padding-left:16px;margin-top:6px;font-size:.78rem;color:var(--mut);display:grid;gap:4px"></ul>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="chead"><div class="ctitle">섹터 시장폭 &amp; S&amp;P 500 내부 체력</div></div>
+          <div class="cbox sm"><canvas id="cBr"></canvas></div>
+          <div id="gauges" style="margin-top:12px"></div>
         </div>
       </div>
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">투자 심리 · 추세 진단</div>
-        <div class="sub">공포·탐욕 점수: <b id="fgD"></b></div><input type="range" id="fgR" min="0" max="100" step="1" />
-        <div class="sub">200일선 이격(%): <b id="maD"></b></div><input type="range" id="maR" min="-15" max="15" step="0.1" />
-        <div class="today" id="sentMsg"></div>
-      </div>
-    </div>
-  </section>
 
-  <section id="t5" class="panel">
-    <div class="card">
-      <div class="ctitle" style="margin-bottom:8px">14대 핵심 용어 사전 (당일 확정치 대입)</div>
-      <input type="text" id="gSearch" placeholder="용어 검색 (예: VIX, 200일선, RSI, 장단기 금리차...)" />
-      <div id="gList"></div>
-    </div>
-  </section>
+      <div class="card">
+        <div class="chead">
+          <div class="ctitle">핵심 종목 · 3배 레버리지 ETF (클릭 시 장기 차트 보기)</div>
+          <div>
+            <button class="btn active" data-stf="all">전체</button>
+            <button class="btn" data-stf="semi">반도체</button>
+            <button class="btn" data-stf="tech">빅테크</button>
+            <button class="btn" data-stf="etf">ETF(TQQQ/SOXL)</button>
+          </div>
+        </div>
+        <div class="sgrid" id="stkGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="t3" class="panel">
+      <div class="card">
+        <div class="chead"><div class="ctitle">향후 빅 이슈 캘린더</div></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>일정</th><th>핵심 이벤트</th><th>중요도</th><th>관전 포인트</th></tr></thead>
+            <tbody id="calBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="g3" id="scenarios"></div>
+    </section>
+
+    <!-- TAB 4 -->
+    <section id="t4" class="panel">
+      <div class="card">
+        <div class="chead">
+          <div>
+            <div class="ctitle">매수/매도 &amp; 매크로 알림 관리기</div>
+            <div class="sub">브라우저 상단 경보에 즉시 반영되며, [GitHub alerts.json 복사]로 휴대폰 자동 푸시와 동기화할 수 있습니다.</div>
+          </div>
+          <button class="btn active" id="copyAlertsBtn">📋 GitHub용 alerts.json 복사</button>
+        </div>
+        <div class="toolbar">
+          <select id="alTarget">
+            <optgroup label="매크로 지표">
+              <option value="US10Y">미 국채 10Y (%)</option>
+              <option value="SPREAD_10_2">장단기 금리차 10Y-2Y (bp)</option>
+              <option value="VIX">VIX 변동성</option>
+              <option value="FEAR_GREED">CNN 공포·탐욕 점수</option>
+              <option value="SPX_MA200_GAP">S&amp;P 500 200일선 이격(%)</option>
+              <option value="SPX_RSI">S&amp;P 500 RSI(14)</option>
+            </optgroup>
+            <optgroup label="주요 지수·종목·ETF" id="alTickerGroup"></optgroup>
+          </select>
+          <select id="alOp">
+            <option value="<=">이하 (&lt;=)</option>
+            <option value=">=">이상 (&gt;=)</option>
+          </select>
+          <input type="number" id="alVal" placeholder="목표 수치" step="any" style="width:105px" />
+          <select id="alTag">
+            <option value="매수">매수</option>
+            <option value="매도">매도</option>
+            <option value="매크로경계">매크로경계</option>
+          </select>
+          <input type="text" id="alMemo" placeholder="메모 (예: 1차 분할)" style="width:140px" />
+          <button class="btn upb" id="addAlertBtn">+ 알림 추가</button>
+        </div>
+        <div id="alertList" class="alert-list"></div>
+      </div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="ctitle" style="margin-bottom:8px">VIX 내재 변동성 계산기</div>
+          <div class="sub">VIX: <b id="vDisp"></b></div>
+          <input type="range" id="vRng" min="10" max="50" step="0.01" />
+          <div class="sub">S&amp;P 500 기준가</div>
+          <input type="number" id="spxIn" step="0.01" style="width:100%" />
+          <div class="res">
+            <div><div class="sub">일간 예상(1σ)</div><b id="vDay"></b></div>
+            <div><div class="sub">주간 예상(1σ)</div><b id="vWk"></b></div>
+            <div><div class="sub">월간 예상</div><b id="vMo"></b></div>
+            <div><div class="sub">일간 레인지</div><b id="vRg" style="font-size:.82rem"></b></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ctitle" style="margin-bottom:8px">장단기 금리차 계산기</div>
+          <div class="sub">10년물: <b id="y10D"></b></div><input type="range" id="y10R" min="2" max="6.5" step="0.01" />
+          <div class="sub">2년물: <b id="y2D"></b></div><input type="range" id="y2R" min="2" max="6.5" step="0.01" />
+          <div class="sub">3개월물: <b id="y3mD"></b></div><input type="range" id="y3mR" min="2" max="6.5" step="0.01" />
+          <div class="res">
+            <div><div class="sub">10Y - 2Y</div><b id="sp102"></b></div>
+            <div><div class="sub">10Y - 3M</div><b id="sp103"></b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5 -->
+    <section id="t5" class="panel">
+      <div class="card">
+        <div class="ctitle" style="margin-bottom:8px">14대 핵심 용어 사전 (당일 확정 수치 대입)</div>
+        <input type="text" id="gSearch" placeholder="용어 검색 (예: VIX, 200일선, RSI, 장단기 금리차, 변동성 끌림...)" style="width:100%;margin-bottom:10px" />
+        <div id="gList"></div>
+      </div>
+    </section>
+  </main>
 </div>
 
 <script>
-const D = {"updated_kst": "2026-12-18 13:31 KST", "trade_date": "2026-12-17", "indices": {"^GSPC": {"name": "S&P 500", "last": 7196.6, "diff": 222.52, "pct": 3.19, "wk": 2.13}, "^IXIC": {"name": "나스닥 종합", "last": 24420.18, "diff": 971.68, "pct": 4.14, "wk": 4.65}, "^DJI": {"name": "다우존스", "last": 48973.79, "diff": 1057.37, "pct": 2.21, "wk": -0.36}, "^RUT": {"name": "러셀 2000", "last": 2667.86, "diff": 61.09, "pct": 2.34, "wk": 0.56}, "^SOX": {"name": "필라델피아 반도체", "last": 10180.03, "diff": 810.1, "pct": 8.65, "wk": 15.75}, "^VIX": {"name": "VIX 변동성", "last": 20.38, "diff": -3.39, "pct": -14.26, "wk": -22.3}}, "spx_ma200": 7377.06, "spx_ma_gap": -2.45, "spx_rsi": 45.15, "sectors": [{"name": "정보기술(IT)", "ticker": "XLK", "price": 165.48, "val": 5.71, "cat": "cyclical"}, {"name": "에너지", "ticker": "XLE", "price": 58.69, "val": 2.62, "cat": "cyclical"}, {"name": "산업재", "ticker": "XLI", "price": 163.64, "val": 2.2, "cat": "cyclical"}, {"name": "금융", "ticker": "XLF", "price": 54.25, "val": 2.03, "cat": "cyclical"}, {"name": "유틸리티", "ticker": "XLU", "price": 42.72, "val": 1.81, "cat": "defensive"}, {"name": "경기소비재", "ticker": "XLY", "price": 115.36, "val": 1.79, "cat": "cyclical"}, {"name": "소재", "ticker": "XLB", "price": 48.47, "val": 1.11, "cat": "cyclical"}, {"name": "헬스케어", "ticker": "XLV", "price": 177.8, "val": 0.83, "cat": "defensive"}, {"name": "커뮤니케이션", "ticker": "XLC", "price": 108.8, "val": 0.73, "cat": "cyclical"}, {"name": "부동산", "ticker": "XLRE", "price": 43.76, "val": 0.57, "cat": "defensive"}, {"name": "필수소비재", "ticker": "XLP", "price": 88.02, "val": 0.34, "cat": "defensive"}], "stocks": [{"ticker": "NVDA", "name": "엔비디아", "price": 137.77, "pct": 11.75, "cat": "semi"}, {"ticker": "AMD", "name": "AMD", "price": 507.18, "pct": 11.6, "cat": "semi"}, {"ticker": "AVGO", "name": "브로드컴", "price": 389.05, "pct": 7.87, "cat": "semi"}, {"ticker": "MU", "name": "마이크론", "price": 859.81, "pct": 7.24, "cat": "semi"}, {"ticker": "GOOGL", "name": "알파벳", "price": 279.92, "pct": 5.23, "cat": "tech"}, {"ticker": "MSFT", "name": "마이크로소프트", "price": 439.2, "pct": 4.0, "cat": "tech"}, {"ticker": "AAPL", "name": "애플", "price": 328.73, "pct": 0.66, "cat": "tech"}, {"ticker": "META", "name": "메타", "price": 677.91, "pct": 3.07, "cat": "tech"}, {"ticker": "ORCL", "name": "오라클", "price": 120.01, "pct": 6.75, "cat": "tech"}, {"ticker": "TSLA", "name": "테슬라", "price": 376.03, "pct": 3.43, "cat": "tech"}, {"ticker": "TQQQ", "name": "나스닥 3배 ETF", "price": 51.51, "pct": 13.33, "cat": "etf"}, {"ticker": "SOXL", "name": "반도체 3배 ETF", "price": 45.1, "pct": 25.42, "cat": "etf"}], "treasury": {"dates": ["12/11", "12/14", "12/15", "12/16", "12/17"], "maturities": ["1M", "3M", "1Y", "2Y", "5Y", "10Y", "30Y"], "curves": {"12/11": [4.29, 4.37, 4.69, 4.74, 4.73, 4.88, 5.26], "12/14": [4.29, 4.39, 4.69, 4.72, 4.7, 4.86, 5.24], "12/15": [4.3, 4.39, 4.67, 4.67, 4.66, 4.84, 5.24], "12/16": [4.3, 4.39, 4.69, 4.71, 4.73, 4.9, 5.3], "12/17": [4.31, 4.4, 4.73, 4.81, 4.82, 4.99, 5.38]}, "y10": 4.99, "y2": 4.81, "y3m": 4.4}, "fg": {"score": 50, "rating": "N/A"}};
+const LS_DRAW = 'us_dash_drawings_v2';
+const LS_ALERT = 'us_dash_alerts_v2';
+let D = null, tvChart = null, mainSeries = null;
+let maSeries = {20:null, 50:null, 200:null}, maOn = {20:false, 50:true, 200:true};
+let currentSym = '^GSPC', currentRng = '1Y', drawMode = 'pan', trendPt1 = null;
+let activePriceLines = [], activeTrendSeries = [];
+let chTr = null, chSec = null, chBr = null, yMode = 'curve', sFil = 'all';
+
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits:2});
-const sgn = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+const sgn = n => (n > 0 ? '+' : '') + Number(n).toFixed(2) + '%';
 const cls = (n, inv=false) => (inv ? n <= 0 : n >= 0) ? 'up' : 'dn';
+const loadLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const saveLS = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-document.getElementById('metaLine').textContent = `확정 거래일: ${D.trade_date} 미 정규장 마감 | 자동 갱신: ${D.updated_kst}`;
-
-const kpis = [
-  ['S&P 500', fmt(D.indices['^GSPC'].last), sgn(D.indices['^GSPC'].pct), cls(D.indices['^GSPC'].pct)],
-  ['나스닥 종합', fmt(D.indices['^IXIC'].last), sgn(D.indices['^IXIC'].pct), cls(D.indices['^IXIC'].pct)],
-  ['다우존스', fmt(D.indices['^DJI'].last), sgn(D.indices['^DJI'].pct), cls(D.indices['^DJI'].pct)],
-  ['러셀 2000', fmt(D.indices['^RUT'].last), sgn(D.indices['^RUT'].pct), cls(D.indices['^RUT'].pct)],
-  ['반도체(SOX)', fmt(D.indices['^SOX'].last), sgn(D.indices['^SOX'].pct), cls(D.indices['^SOX'].pct)],
-  ['미 국채 10Y', D.treasury.y10.toFixed(2)+'%', `2Y ${D.treasury.y2.toFixed(2)}%`, 'wn'],
-  ['VIX 변동성', D.indices['^VIX'].last.toFixed(2), sgn(D.indices['^VIX'].pct), cls(D.indices['^VIX'].pct, true)],
-  ['공포·탐욕', D.fg.score, D.fg.rating, D.fg.score <= 40 ? 'dn' : (D.fg.score >= 60 ? 'up' : 'wn')]
-];
-document.getElementById('kpiBar').innerHTML = kpis.map(k =>
-  `<div class="kpi"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="chg ${k[3]}">${k[2]}</div></div>`
-).join('');
-
-let chTr, chIdx, chSec, chBr, yMode='curve', iMode='daily', sFil='all';
-const tc = () => {
+function getColors() {
   const dk = document.documentElement.dataset.theme === 'dark';
-  return {t: dk?'#cbd5e1':'#334155', g: dk?'rgba(148,163,184,.14)':'rgba(15,23,42,.08)', up:'#22c55e', dn:'#ef4444', ac:'#38bdf8', wn:'#f59e0b'};
-};
+  return {
+    bg: dk ? '#111827' : '#ffffff', txt: dk ? '#cbd5e1' : '#334155',
+    grid: dk ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.07)',
+    up: dk ? '#22c55e' : '#16a34a', dn: dk ? '#ef4444' : '#dc2626',
+    ac: dk ? '#38bdf8' : '#0284c7', wn: dk ? '#f59e0b' : '#d97706'
+  };
+}
 
-function drawTr(){
-  const c = tc(); if(chTr) chTr.destroy();
+function getMetricValues() {
+  const map = {};
+  Object.entries(D.meta).forEach(([k, v]) => map[k] = v.last);
+  map.US10Y = D.treasury.y10;
+  map.SPREAD_10_2 = D.treasury.spread_10_2;
+  map.VIX = D.meta['^VIX']?.last ?? 0;
+  map.FEAR_GREED = D.fg.score;
+  map.SPX_MA200_GAP = D.spx_ma_gap;
+  map.SPX_RSI = D.spx_rsi;
+  return map;
+}
+
+function buildKPIs() {
+  const m = D.meta;
+  const items = [
+    ['^GSPC', 'S&P 500', fmt(m['^GSPC'].last), sgn(m['^GSPC'].pct), cls(m['^GSPC'].pct)],
+    ['^IXIC', '나스닥 종합', fmt(m['^IXIC'].last), sgn(m['^IXIC'].pct), cls(m['^IXIC'].pct)],
+    ['^DJI', '다우존스', fmt(m['^DJI'].last), sgn(m['^DJI'].pct), cls(m['^DJI'].pct)],
+    ['^RUT', '러셀 2000', fmt(m['^RUT'].last), sgn(m['^RUT'].pct), cls(m['^RUT'].pct)],
+    ['^SOX', '반도체(SOX)', fmt(m['^SOX'].last), sgn(m['^SOX'].pct), cls(m['^SOX'].pct)],
+    ['^TNX', '미 국채 10Y', D.treasury.y10.toFixed(2)+'%', `10Y-2Y ${D.treasury.spread_10_2>=0?'+':''}${D.treasury.spread_10_2}bp`, 'wn'],
+    ['^VIX', 'VIX 변동성', m['^VIX'].last.toFixed(2), sgn(m['^VIX'].pct), cls(m['^VIX'].pct, true)],
+    ['CNN_FG', '공포·탐욕', D.fg.score, D.fg.rating, D.fg.score <= 40 ? 'dn' : (D.fg.score >= 60 ? 'up' : 'wn')]
+  ];
+  document.getElementById('kpiBar').innerHTML = items.map(k =>
+    `<div class="kpi ${k[0]===currentSym?'selected':''}" onclick="jumpToChart('${k[0]}')">
+      <div class="lbl">${k[1]}</div><div class="val">${k[2]}</div><div class="chg ${k[4]}">${k[3]}</div>
+    </div>`
+  ).join('');
+}
+
+function buildAssetSelector() {
+  const groups = { index:'주요 지수', bond:'미 국채 금리', sector:'11개 섹터 ETF', semi:'반도체 종목', tech:'빅테크 종목', etf:'레버리지·대표 ETF' };
+  let html = '';
+  Object.entries(groups).forEach(([cat, label]) => {
+    const list = Object.values(D.meta).filter(x => x.cat === cat);
+    if (!list.length) return;
+    html += `<optgroup label="${label}">` + list.map(x => `<option value="${x.ticker}">${x.name} (${x.ticker}) · ${sgn(x.pct)}</option>`).join('') + `</optgroup>`;
+  });
+  if (D.history['CNN_FG']) html += `<optgroup label="투자 심리"><option value="CNN_FG">CNN 공포·탐욕 지수 (일별 실측)</option></optgroup>`;
+  document.getElementById('assetSel').innerHTML = html;
+  document.getElementById('assetSel').value = currentSym;
+
+  document.getElementById('alTickerGroup').innerHTML = Object.values(D.meta)
+    .map(x => `<option value="${x.ticker}">${x.name} (${x.ticker})</option>`).join('');
+}
+
+// --- PRO LIGHTWEIGHT CHART & DRAWING ENGINE ---
+function initTVChart() {
+  const el = document.getElementById('tvChart');
+  const c = getColors();
+  tvChart = LightweightCharts.createChart(el, {
+    layout: { background: { color: c.bg }, textColor: c.txt },
+    grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
+    rightPriceScale: { borderColor: c.grid },
+    timeScale: { borderColor: c.grid, timeVisible: false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
+  });
+  new ResizeObserver(() => tvChart.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
+
+  tvChart.subscribeClick(param => {
+    if (drawMode === 'pan' || !param.point || !mainSeries) return;
+    const price = Number(mainSeries.coordinateToPrice(param.point.y));
+    if (!isFinite(price)) return;
+    const color = document.getElementById('lineColor').value;
+    const memo = document.getElementById('lineMemo').value.trim();
+
+    if (drawMode === 'hline') {
+      addDrawing(currentSym, { id: Date.now(), type: 'hline', price: +price.toFixed(2), color, memo: memo || `수평선 ${price.toFixed(2)}` });
+      document.getElementById('lineMemo').value = '';
+      setDrawMode('pan');
+    } else if (drawMode === 'trend') {
+      if (!param.time) return;
+      if (!trendPt1) {
+        trendPt1 = { time: param.time, value: +price.toFixed(2) };
+        document.getElementById('drawHint').textContent = `시작점 선택됨(${trendPt1.time}, ${trendPt1.value}) → 끝점을 클릭/터치하세요!`;
+      } else {
+        let p1 = trendPt1, p2 = { time: param.time, value: +price.toFixed(2) };
+        if (p1.time === p2.time) return;
+        if (p1.time > p2.time) [p1, p2] = [p2, p1];
+        addDrawing(currentSym, { id: Date.now(), type: 'trend', p1, p2, color, memo: memo || '추세선' });
+        trendPt1 = null;
+        document.getElementById('lineMemo').value = '';
+        setDrawMode('pan');
+      }
+    }
+  });
+}
+
+function calcMA(data, period) {
+  const out = [];
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) {
+    sum += data[i].value;
+    if (i >= period) sum -= data[i - period].value;
+    if (i >= period - 1) out.push({ time: data[i].time, value: +(sum / period).toFixed(2) });
+  }
+  return out;
+}
+
+function loadChartSymbol(sym) {
+  currentSym = sym;
+  document.getElementById('assetSel').value = sym;
+  buildKPIs();
+
+  const raw = D.history[sym] || [];
+  if (!raw.length) return;
+  const data = raw.map(([t, v]) => ({ time: t, value: v }));
+  const m = D.meta[sym];
+
+  document.getElementById('chartTitle').textContent = m
+    ? `${m.name} (${m.ticker}) — ${fmt(m.last)} (${sgn(m.pct)})`
+    : `CNN 공포·탐욕 지수 — ${D.fg.score} (${D.fg.rating})`;
+  document.getElementById('chartMeta').textContent = m
+    ? `시작일: ${m.since} | 주간 ${sgn(m.wk)} | YTD ${sgn(m.ytd)} | 200일선 ${m.ma200 ? fmt(m.ma200) : 'N/A'} | RSI ${m.rsi}`
+    : `최근 1년 일별 실측 데이터 (${data[0].time} ~ ${data[data.length-1].time})`;
+
+  if (mainSeries) tvChart.removeSeries(mainSeries);
+  [20, 50, 200].forEach(p => { if (maSeries[p]) { tvChart.removeSeries(maSeries[p]); maSeries[p] = null; } });
+
+  const c = getColors();
+  mainSeries = tvChart.addAreaSeries({
+    lineColor: c.ac, topColor: 'rgba(56,189,248,0.28)', bottomColor: 'rgba(56,189,248,0.02)', lineWidth: 2
+  });
+  mainSeries.setData(data);
+
+  const maCols = { 20: '#a78bfa', 50: '#f59e0b', 200: '#ef4444' };
+  [20, 50, 200].forEach(p => {
+    if (maOn[p] && data.length > p) {
+      maSeries[p] = tvChart.addLineSeries({ color: maCols[p], lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+      maSeries[p].setData(calcMA(data, p));
+    }
+  });
+
+  renderDrawingsOnChart();
+  applyTimeRange(currentRng);
+}
+
+function applyTimeRange(rng) {
+  currentRng = rng;
+  document.querySelectorAll('[data-rng]').forEach(b => b.classList.toggle('active', b.dataset.rng === rng));
+  const raw = D.history[currentSym] || [];
+  if (!raw.length) return;
+  if (rng === 'MAX') { tvChart.timeScale().fitContent(); return; }
+  const lastDate = new Date(raw[raw.length - 1][0]);
+  const daysMap = { '3M': 92, '6M': 183, '1Y': 365, '3Y': 365*3, '5Y': 365*5, '10Y': 365*10 };
+  const fromDate = new Date(lastDate.getTime() - daysMap[rng] * 86400000);
+  const fromStr = fromDate.toISOString().slice(0, 10);
+  const firstStr = raw[0][0];
+  tvChart.timeScale().setVisibleRange({ from: fromStr < firstStr ? firstStr : fromStr, to: raw[raw.length - 1][0] });
+}
+
+function addDrawing(sym, item) {
+  const all = loadLS(LS_DRAW, {});
+  all[sym] = all[sym] || [];
+  all[sym].push(item);
+  saveLS(LS_DRAW, all);
+  renderDrawingsOnChart();
+}
+
+function deleteDrawing(id) {
+  const all = loadLS(LS_DRAW, {});
+  all[currentSym] = (all[currentSym] || []).filter(x => x.id !== id);
+  saveLS(LS_DRAW, all);
+  renderDrawingsOnChart();
+}
+
+function renderDrawingsOnChart() {
+  activePriceLines.forEach(pl => { try { mainSeries.removePriceLine(pl); } catch {} });
+  activeTrendSeries.forEach(ts => { try { tvChart.removeSeries(ts); } catch {} });
+  activePriceLines = []; activeTrendSeries = [];
+
+  const list = (loadLS(LS_DRAW, {})[currentSym]) || [];
+  list.forEach(item => {
+    if (item.type === 'hline') {
+      const pl = mainSeries.createPriceLine({
+        price: item.price, color: item.color, lineWidth: 2,
+        lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: item.memo
+      });
+      activePriceLines.push(pl);
+    } else if (item.type === 'trend') {
+      const ts = tvChart.addLineSeries({
+        color: item.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
+      });
+      ts.setData([item.p1, item.p2]);
+      activeTrendSeries.push(ts);
+    }
+  });
+
+  // 알림 목표가도 얇은 점선으로 차트에 자동 표시
+  const alerts = getAllAlerts().filter(a => a.target === currentSym);
+  alerts.forEach(a => {
+    const pl = mainSeries.createPriceLine({
+      price: Number(a.value), color: a.tag === '매도' ? '#ef4444' : '#22c55e', lineWidth: 1,
+      lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: `🔔${a.tag}`
+    });
+    activePriceLines.push(pl);
+  });
+
+  const box = document.getElementById('drawList');
+  box.innerHTML = list.length ? list.map(i => `
+    <div class="row-item">
+      <span><b style="color:${i.color}">●</b> ${i.type==='hline' ? `수평선 ${fmt(i.price)}` : `추세선 (${i.p1.time} ${i.p1.value} → ${i.p2.time} ${i.p2.value})`} — ${i.memo}</span>
+      <button class="btn danger" onclick="deleteDrawing(${i.id})">삭제</button>
+    </div>`).join('') : '<div class="sub">저장된 선이 없습니다. 위 [수평선] 또는 [추세선] 버튼을 눌러 그려보세요.</div>';
+}
+
+function setDrawMode(mode) {
+  drawMode = mode; trendPt1 = null;
+  document.querySelectorAll('[data-dmode]').forEach(b => b.classList.toggle('active', b.dataset.dmode === mode));
+  const hints = {
+    pan: '차트를 좌우로 드래그해 과거 추세를 탐색하세요.',
+    hline: '수평선 모드: 차트에서 원하는 가격 위치를 클릭/터치하세요.',
+    trend: '추세선 모드: 첫 번째 점과 두 번째 점을 순서대로 클릭/터치하세요.'
+  };
+  document.getElementById('drawHint').textContent = hints[mode];
+}
+
+function jumpToChart(sym) {
+  document.querySelectorAll('.tab-btn,.panel').forEach(e => e.classList.remove('active'));
+  document.querySelector('[data-t="t1"]').classList.add('active');
+  document.getElementById('t1').classList.add('active');
+  loadChartSymbol(sym);
+  document.getElementById('tvChart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// --- CHART.JS CHARTS ---
+function drawTreasury() {
+  const c = getColors(); if (chTr) chTr.destroy();
+  const tr = D.treasury;
   const ds = yMode === 'curve'
-    ? D.treasury.dates.slice(-2).map((d,i)=>({label:d, data:D.treasury.curves[d], borderColor:i===1?c.ac:c.wn, borderWidth:i===1?3:2, tension:.25}))
-    : [{label:'10Y',data:D.treasury.dates.map(d=>D.treasury.curves[d][5]),borderColor:c.ac},{label:'2Y',data:D.treasury.dates.map(d=>D.treasury.curves[d][3]),borderColor:c.wn},{label:'3M',data:D.treasury.dates.map(d=>D.treasury.curves[d][1]),borderColor:c.dn}];
-  chTr = new Chart(document.getElementById('cTr'), {type:'line', data:{labels: yMode==='curve'?D.treasury.maturities:D.treasury.dates, datasets:ds}, options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}},plugins:{legend:{labels:{color:c.t}}}}});
-}
-function drawIdx(){
-  const c = tc(); if(chIdx) chIdx.destroy();
-  const ks = Object.keys(D.indices);
-  const vals = ks.map(k => iMode==='daily'?D.indices[k].pct:D.indices[k].wk);
-  chIdx = new Chart(document.getElementById('cIdx'), {type:'bar', data:{labels:ks.map(k=>D.indices[k].name), datasets:[{data:vals, backgroundColor:vals.map(v=>v>=0?c.up:c.dn), borderRadius:5}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}}}});
-}
-function drawSec(){
-  const c = tc(); if(chSec) chSec.destroy();
-  const arr = D.sectors.filter(s => sFil==='all' || (sFil==='up'&&s.val>0) || (sFil==='down'&&s.val<0) || s.cat===sFil);
-  chSec = new Chart(document.getElementById('cSec'), {type:'bar', data:{labels:arr.map(s=>`${s.name}(${s.ticker})`), datasets:[{data:arr.map(s=>s.val), backgroundColor:arr.map(s=>s.val>=0?c.up:c.dn), borderRadius:5}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}}}});
-}
-function drawBr(){
-  const c = tc(); if(chBr) chBr.destroy();
-  const upN = D.sectors.filter(s=>s.val>0).length, dnN = D.sectors.length - upN;
-  chBr = new Chart(document.getElementById('cBr'), {type:'doughnut', data:{labels:[`상승 섹터 (${upN})`,`하락 섹터 (${dnN})`], datasets:[{data:[upN,dnN], backgroundColor:[c.up,c.dn], borderWidth:0}]}, options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:c.t}}}}});
+    ? tr.dates.slice(-2).map((d, i) => ({ label: d, data: tr.curves[d], borderColor: i ? c.ac : c.wn, borderWidth: i ? 3 : 2, tension: 0.25 }))
+    : [
+        { label: '10Y', data: tr.dates.map(d => tr.curves[d][5]), borderColor: c.ac },
+        { label: '2Y', data: tr.dates.map(d => tr.curves[d][3]), borderColor: c.wn },
+        { label: '3M', data: tr.dates.map(d => tr.curves[d][1]), borderColor: c.dn }
+      ];
+  chTr = new Chart(document.getElementById('cTr'), {
+    type: 'line', data: { labels: yMode === 'curve' ? tr.maturities : tr.dates, datasets: ds },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.txt } } }, scales: { x: { ticks: { color: c.txt }, grid: { color: c.grid } }, y: { ticks: { color: c.txt }, grid: { color: c.grid } } } }
+  });
 }
 
-const topS = D.sectors[0], botS = D.sectors[D.sectors.length-1];
-const sp102Val = Math.round((D.treasury.y10 - D.treasury.y2)*100);
-document.getElementById('autoSummary').innerHTML = `
-  <div class="term"><b>지수 흐름</b><br>S&amp;P 500 ${sgn(D.indices['^GSPC'].pct)}, 나스닥 ${sgn(D.indices['^IXIC'].pct)}, 반도체(SOX) ${sgn(D.indices['^SOX'].pct)} 마감.</div>
-  <div class="term"><b>주도·약세 섹터</b><br>강세 1위: <span class="up">${topS.name} (${sgn(topS.val)})</span> / 약세: <span class="dn">${botS.name} (${sgn(botS.val)})</span>.</div>
-  <div class="term"><b>금리·변동성 체크</b><br>미 국채 10Y ${D.treasury.y10.toFixed(2)}% (10Y-2Y ${sp102Val>=0?'+':''}${sp102Val}bp), VIX ${D.indices['^VIX'].last.toFixed(2)}, 공포·탐욕 ${D.fg.score}(${D.fg.rating}).</div>
-`;
-
-document.getElementById('gauges').innerHTML = `
-  <div class="gauge"><div class="gmeta"><span>S&amp;P 500 vs 200일선 (${fmt(D.spx_ma200)})</span><span class="${cls(D.spx_ma_gap)}">${sgn(D.spx_ma_gap)}</span></div><div class="track"><div class="fill" style="width:${Math.min(100,Math.max(5,50+D.spx_ma_gap*4))}%;background:${D.spx_ma_gap>=0?'var(--up)':'var(--dn)'}"></div></div></div>
-  <div class="gauge"><div class="gmeta"><span>S&amp;P 500 RSI(14)</span><span>${D.spx_rsi}</span></div><div class="track"><div class="fill" style="width:${D.spx_rsi}%;background:var(--acc)"></div></div></div>
-`;
-
-function renderStk(f='all'){
-  const arr = f==='all'?D.stocks:D.stocks.filter(s=>s.cat===f);
-  document.getElementById('stkGrid').innerHTML = arr.map(s=>`<div class="scard"><div style="display:flex;justify-content:space-between"><b>${s.ticker}</b><b class="${cls(s.pct)}">${sgn(s.pct)}</b></div><div class="sub">${s.name} · $${fmt(s.price)}</div></div>`).join('');
+function drawSectors() {
+  const c = getColors(); if (chSec) chSec.destroy();
+  const secs = Object.values(D.meta).filter(x => x.cat === 'sector').sort((a, b) => b.pct - a.pct);
+  const arr = secs.filter(s => sFil === 'all' || (sFil === 'up' && s.pct > 0) || (sFil === 'down' && s.pct < 0) || (sFil === 'defensive' && s.defensive));
+  chSec = new Chart(document.getElementById('cSec'), {
+    type: 'bar',
+    data: { labels: arr.map(s => `${s.name}(${s.ticker})`), datasets: [{ data: arr.map(s => s.pct), backgroundColor: arr.map(s => s.pct >= 0 ? c.up : c.dn), borderRadius: 5 }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      onClick: (_, els) => { if (els.length) jumpToChart(arr[els[0].index].ticker); },
+      plugins: { legend: { display: false } },
+      scales: { x: { ticks: { color: c.txt }, grid: { color: c.grid } }, y: { ticks: { color: c.txt }, grid: { color: c.grid } } }
+    }
+  });
 }
 
-document.getElementById('scenarios').innerHTML = `
-  <div class="card"><div class="ctitle up">강세 시나리오</div><p class="sub" style="margin-top:8px">S&amp;P 500 200일선(${fmt(D.spx_ma200)}) 상회 안착 및 VIX 20 하향 안정 시 기술·반도체 추세 추종 유리.</p></div>
-  <div class="card"><div class="ctitle wn">중립·혼조 시나리오</div><p class="sub" style="margin-top:8px">10년물 금리 ${D.treasury.y10.toFixed(2)}% 부근 등락 및 섹터 순환매 지속 시 추격 매수 자제·분할 대응.</p></div>
-  <div class="card"><div class="ctitle dn">경계 시나리오</div><p class="sub" style="margin-top:8px">VIX 25 돌파 또는 200일선 하방 이격 확대 시 레버리지 ETF 변동성 끌림 주의·현금 비중 확보.</p></div>
-`;
+function drawBreadth() {
+  const c = getColors(); if (chBr) chBr.destroy();
+  const secs = Object.values(D.meta).filter(x => x.cat === 'sector');
+  const upN = secs.filter(s => s.pct > 0).length, dnN = secs.length - upN;
+  chBr = new Chart(document.getElementById('cBr'), {
+    type: 'doughnut',
+    data: { labels: [`상승 섹터 (${upN})`, `하락 섹터 (${dnN})`], datasets: [{ data: [upN, dnN], backgroundColor: [c.up, c.dn], borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: c.txt } } } }
+  });
+}
 
-const terms = [
-  ['Par Yield', '미 재무부 공식 만기별 기준 국채 수익률', `10Y ${D.treasury.y10}%, 2Y ${D.treasury.y2}%`],
-  ['장단기 금리차(10Y-2Y)', '10년물과 2년물 국채 금리 차이', `${sp102Val>=0?'+':''}${sp102Val}bp`],
-  ['VIX 지수', 'S&P 500 옵션 기반 30일 예상 변동성', `${D.indices['^VIX'].last} (일간 ±${(D.indices['^VIX'].last/15.87).toFixed(2)}%)`],
-  ['CNN 공포·탐욕', '7개 지표로 산출한 0~100 투자 심리', `${D.fg.score}점 (${D.fg.rating})`],
-  ['200일 이동평균선', '기관의 장기 강세·약세 분기 추세선', `S&P 500 기준 ${fmt(D.spx_ma200)} (이격 ${sgn(D.spx_ma_gap)})`],
-  ['RSI(14)', '14일 상대강도지수 (30 이하 과매도, 70 이상 과매수)', `S&P 500 RSI ${D.spx_rsi}`],
-  ['SOX 지수', '글로벌 핵심 반도체 30개 기업 지수', `${fmt(D.indices['^SOX'].last)} (${sgn(D.indices['^SOX'].pct)})`],
-  ['시장폭(Breadth)', '전체 상승·하락 참여 비중으로 보는 내부 체력', `11개 섹터 중 ${D.sectors.filter(s=>s.val>0).length}개 상승`],
-  ['러셀 2000', '미국 중소형주 2,000개 지수 (금리 민감)', `${fmt(D.indices['^RUT'].last)} (${sgn(D.indices['^RUT'].pct)})`],
-  ['방어 섹터', '경기 변동에 둔감한 필수소비·헬스케어·유틸리티', `최상위 섹터 ${topS.name}(${sgn(topS.val)})`],
-  ['변동성 끌림', '횡보·급등락장에서 레버리지 ETF 수익률이 녹는 현상', `TQQQ ${sgn(D.stocks.find(s=>s.ticker==='TQQQ').pct)}, SOXL ${sgn(D.stocks.find(s=>s.ticker==='SOXL').pct)}`],
-  ['1σ 일간 레인지', 'VIX ÷ √252로 추정한 68% 확률 하루 등락폭', `±${(D.indices['^VIX'].last/15.87).toFixed(2)}%`],
-  ['플래트닝', '장단기 금리차가 좁아지는 채권 곡선 형태', `10Y-3M ${Math.round((D.treasury.y10-D.treasury.y3m)*100)}bp`],
-  ['주간 모멘텀', '최근 5거래일 누적 방향성', `S&P 500 5일 ${sgn(D.indices['^GSPC'].wk)}`]
-];
-function renderGloss(q=''){
+// --- ALERTS ---
+function getAllAlerts() {
+  const local = loadLS(LS_ALERT, null);
+  return local !== null ? local : (D.default_alerts || []);
+}
+
+function renderAlerts() {
+  const metrics = getMetricValues();
+  const rules = getAllAlerts();
+  const triggered = [];
+  const rows = rules.map((r, idx) => {
+    const cur = metrics[r.target];
+    const hit = cur !== undefined && (r.op === '<=' ? cur <= Number(r.value) : cur >= Number(r.value));
+    if (hit) triggered.push({ ...r, current: cur });
+    return `<div class="row-item">
+      <div>
+        <span class="badge ${hit ? 'dn' : ''}">${hit ? '🚨 발동됨' : '대기중'}</span>
+        <span class="badge ${r.tag==='매수'?'up':(r.tag==='매도'?'dn':'wn')}">${r.tag}</span>
+        <b>${r.target}</b> ${r.op} ${r.value} <span class="sub">(현재: ${cur ?? 'N/A'}) · ${r.memo || ''}</span>
+      </div>
+      <button class="btn danger" onclick="removeAlert(${idx})">삭제</button>
+    </div>`;
+  });
+  document.getElementById('alertList').innerHTML = rows.join('') || '<div class="sub">등록된 알림이 없습니다.</div>';
+
+  const banner = document.getElementById('alertBanner');
+  if (triggered.length) {
+    banner.classList.add('show');
+    banner.innerHTML = `<b>🚨 설정한 알림 ${triggered.length}건이 발동되었습니다:</b> ` +
+      triggered.map(t => `[${t.tag}] ${t.target} 현재 ${t.current} (${t.op} ${t.value})`).join(' &nbsp;|&nbsp; ');
+  } else {
+    banner.classList.remove('show');
+  }
+  if (mainSeries) renderDrawingsOnChart();
+}
+
+function removeAlert(idx) {
+  const rules = getAllAlerts();
+  rules.splice(idx, 1);
+  saveLS(LS_ALERT, rules);
+  renderAlerts();
+}
+
+// --- TAB 2, 3, 5 RENDER ---
+function renderAIAndStocks(stkFilter = 'all') {
+  const ai = D.ai || {};
+  const badge = document.getElementById('aiBadge');
+  badge.textContent = ai.ai_enabled ? `✨ AI 자동해설 (${ai.model})` : '기본 모드 (API 키 미연동)';
+  badge.className = 'badge ' + (ai.ai_enabled ? 'up' : 'wn');
+
+  document.getElementById('aiHeadline').textContent = ai.headline || '';
+  document.getElementById('aiDrivers').innerHTML = (ai.drivers || []).map(d =>
+    `<div class="story ${d.type==='up'?'up':(d.type==='down'?'dn':'wn')}"><h4>${d.title}</h4><p>${d.detail}</p></div>`
+  ).join('');
+  document.getElementById('newsList').innerHTML = (D.news || []).map(n =>
+    `<li>[${n.source}] <a href="${n.link}" target="_blank" style="color:var(--acc)">${n.title}</a></li>`
+  ).join('');
+
+  document.getElementById('gauges').innerHTML = `
+    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 vs 200일선 (${fmt(D.spx_ma200)})</span><span class="${cls(D.spx_ma_gap)}">${sgn(D.spx_ma_gap)}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.min(100,Math.max(5,50+D.spx_ma_gap*4))}%;background:${D.spx_ma_gap>=0?'var(--up)':'var(--dn)'}"></div></div></div>
+    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 RSI(14)</span><span>${D.spx_rsi}</span></div>
+      <div class="track"><div class="fill" style="width:${D.spx_rsi}%;background:var(--acc)"></div></div></div>
+    <div class="gauge" style="margin-bottom:0"><div class="gmeta"><span>CNN 공포·탐욕</span><span>${D.fg.score} (${D.fg.rating})</span></div>
+      <div class="track"><div class="fill" style="width:${D.fg.score}%;background:${D.fg.score<=35?'var(--dn)':'var(--up)'}"></div></div></div>`;
+
+  const stks = Object.values(D.meta).filter(x => ['semi','tech','etf'].includes(x.cat));
+  const filtered = stkFilter === 'all' ? stks : stks.filter(x => x.cat === stkFilter);
+  const notes = ai.stock_notes || {};
+  document.getElementById('stkGrid').innerHTML = filtered.map(s => `
+    <div class="scard" onclick="jumpToChart('${s.ticker}')">
+      <div style="display:flex;justify-content:space-between"><b>${s.ticker}</b><b class="${cls(s.pct)}">${sgn(s.pct)}</b></div>
+      <div class="sub">${s.name} · $${fmt(s.last)} (주간 ${sgn(s.wk)})</div>
+      <div class="sub" style="margin-top:4px;color:var(--txt)">${notes[s.ticker] || `RSI ${s.rsi} · 차트 보기 →`}</div>
+    </div>`).join('');
+
+  document.getElementById('calBody').innerHTML = (ai.calendar || []).map(c =>
+    `<tr><td><b>${c.date}</b></td><td>${c.event}</td><td><span class="badge ${c.importance==='높음'?'dn':'wn'}">${c.importance}</span></td><td>${c.note}</td></tr>`
+  ).join('');
+
+  document.getElementById('scenarios').innerHTML = (ai.scenarios || []).map((s, i) => `
+    <div class="card">
+      <div class="chead"><div class="ctitle ${i===0?'up':(i===1?'wn':'dn')}">${s.title}</div><span class="badge">${s.prob}</span></div>
+      <div class="sub" style="margin-bottom:8px"><b>트리거:</b> ${s.trigger}</div>
+      <ul style="padding-left:16px;font-size:.81rem;color:var(--mut);display:grid;gap:4px">${(s.points||[]).map(p=>`<li>${p}</li>`).join('')}</ul>
+    </div>`).join('');
+}
+
+function renderGlossary(q = '') {
+  const m = D.meta, tr = D.treasury;
+  const terms = [
+    ['Par Yield', '미 재무부 공식 만기별 기준 국채 수익률', `10Y ${tr.y10}%, 2Y ${tr.y2}%, 3M ${tr.y3m}%`],
+    ['장단기 금리차(10Y-2Y)', '10년물과 2년물 금리 차이 (0 미만 역전)', `${tr.spread_10_2>=0?'+':''}${tr.spread_10_2}bp`],
+    ['VIX 변동성 지수', 'S&P 500 옵션 기반 향후 30일 예상 변동성', `${m['^VIX'].last} (일간 ±${(m['^VIX'].last/15.87).toFixed(2)}%)`],
+    ['CNN 공포·탐욕', '7개 지표로 산출한 0~100 투자 심리', `${D.fg.score}점 (${D.fg.rating})`],
+    ['200일 이동평균선', '기관의 장기 강세·약세 분기 추세선', `S&P 500 ${fmt(D.spx_ma200)} (이격 ${sgn(D.spx_ma_gap)})`],
+    ['RSI(14)', '14일 상대강도지수 (30↓ 과매도 / 70↑ 과매수)', `S&P 500 RSI ${D.spx_rsi}`],
+    ['SOX 반도체 지수', '글로벌 핵심 반도체 30개 기업 지수', `${fmt(m['^SOX'].last)} (${sgn(m['^SOX'].pct)})`],
+    ['추세선 (Trendline)', '주요 고점·저점을 이어 방향성을 확인하는 기술적 선', `1번 탭 [📐 추세선]으로 직접 그려 저장`],
+    ['지지선·저항선', '매수세가 유입되는 바닥(지지)과 매물이 나오는 천장(저항)', `1번 탭 [➖ 수평선]으로 가격별 저장`],
+    ['변동성 끌림 (Volatility Drag)', '횡보·급등락장에서 3배 레버리지 ETF가 녹는 현상', `TQQQ ${sgn(m['TQQQ']?.pct||0)}, SOXL ${sgn(m['SOXL']?.pct||0)}`],
+    ['시장폭 (Breadth)', '지수 등락에 참여하는 섹터·종목 확산도', `11개 섹터 중 ${Object.values(m).filter(x=>x.cat==='sector'&&x.pct>0).length}개 상승`],
+    ['러셀 2000', '미국 중소형주 2,000개 지수 (금리 민감)', `${fmt(m['^RUT'].last)} (${sgn(m['^RUT'].pct)})`],
+    ['1σ 일간 레인지', 'VIX ÷ √252로 계산한 68% 확률 하루 등락폭', `±${(m['^VIX'].last/15.87).toFixed(2)}%`],
+    ['YTD 수익률', '올해 첫 거래일 대비 누적 수익률', `S&P 500 ${sgn(m['^GSPC'].ytd)}, 나스닥 ${sgn(m['^IXIC'].ytd)}`]
+  ];
   const f = q.toLowerCase();
-  document.getElementById('gList').innerHTML = terms.filter(t=>!f||t[0].toLowerCase().includes(f)||t[1].includes(f)).map(t=>`<div class="term"><b>${t[0]}</b><div class="sub">${t[1]}</div><div class="today">당일 반영: ${t[2]}</div></div>`).join('');
+  document.getElementById('gList').innerHTML = terms.filter(t => !f || t[0].toLowerCase().includes(f) || t[1].includes(f))
+    .map(t => `<div class="term"><b>${t[0]}</b><div class="sub">${t[1]}</div><div class="today">당일 반영: ${t[2]}</div></div>`).join('');
 }
 
-// Calculators init
-document.getElementById('vRng').value = D.indices['^VIX'].last;
-document.getElementById('spxIn').value = D.indices['^GSPC'].last;
-document.getElementById('y10R').value = D.treasury.y10;
-document.getElementById('y2R').value = D.treasury.y2;
-document.getElementById('y3mR').value = D.treasury.y3m;
-document.getElementById('fgR').value = D.fg.score;
-document.getElementById('maR').value = D.spx_ma_gap;
-
-function upCalc(){
-  const v = +vRng.value, spx = +spxIn.value || D.indices['^GSPC'].last;
-  vDisp.textContent = v.toFixed(2);
-  const d = v/Math.sqrt(252);
-  vDay.textContent = '±'+d.toFixed(2)+'%';
-  vWk.textContent = '±'+(v/Math.sqrt(52)).toFixed(2)+'%';
-  vMo.textContent = '±'+(v/Math.sqrt(12)).toFixed(2)+'%';
-  vRg.textContent = `${Math.round(spx*(1-d/100)).toLocaleString()} ~ ${Math.round(spx*(1+d/100)).toLocaleString()}`;
-  y10D.textContent = (+y10R.value).toFixed(2)+'%';
-  y2D.textContent = (+y2R.value).toFixed(2)+'%';
-  y3mD.textContent = (+y3mR.value).toFixed(2)+'%';
-  sp102.textContent = Math.round((+y10R.value - +y2R.value)*100)+' bp';
-  sp103.textContent = Math.round((+y10R.value - +y3mR.value)*100)+' bp';
-  fgD.textContent = fgR.value; maD.textContent = (+maR.value).toFixed(2)+'%';
-  sentMsg.textContent = (+fgR.value <= 25 && +maR.value < 0) ? '극단적 공포 + 장기 추세 하회: 분할 관심권이나 변동성 관리 우선.' : (+fgR.value >= 75 ? '과열 경계 구간: 차익 실현 점검.' : '중립·추세 확인 구간: 비중 유지.');
+function initCalcs() {
+  vRng.value = D.meta['^VIX'].last; spxIn.value = D.meta['^GSPC'].last;
+  y10R.value = D.treasury.y10; y2R.value = D.treasury.y2; y3mR.value = D.treasury.y3m;
+  const up = () => {
+    const v = +vRng.value, spx = +spxIn.value || D.meta['^GSPC'].last, d = v / Math.sqrt(252);
+    vDisp.textContent = v.toFixed(2); vDay.textContent = '±'+d.toFixed(2)+'%';
+    vWk.textContent = '±'+(v/Math.sqrt(52)).toFixed(2)+'%'; vMo.textContent = '±'+(v/Math.sqrt(12)).toFixed(2)+'%';
+    vRg.textContent = `${Math.round(spx*(1-d/100)).toLocaleString()} ~ ${Math.round(spx*(1+d/100)).toLocaleString()}`;
+    y10D.textContent = (+y10R.value).toFixed(2)+'%'; y2D.textContent = (+y2R.value).toFixed(2)+'%'; y3mD.textContent = (+y3mR.value).toFixed(2)+'%';
+    sp102.textContent = Math.round((+y10R.value - +y2R.value)*100) + ' bp';
+    sp103.textContent = Math.round((+y10R.value - +y3mR.value)*100) + ' bp';
+  };
+  [vRng, spxIn, y10R, y2R, y3mR].forEach(el => el.oninput = up);
+  up();
 }
 
-document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tab-btn,.panel').forEach(e=>e.classList.remove('active'));
+// --- EVENTS ---
+document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab-btn,.panel').forEach(e => e.classList.remove('active'));
   b.classList.add('active'); document.getElementById(b.dataset.t).classList.add('active');
 });
-ycBtn.onclick=()=>{yMode='curve';ycBtn.classList.add('active');ysBtn.classList.remove('active');drawTr();};
-ysBtn.onclick=()=>{yMode='series';ysBtn.classList.add('active');ycBtn.classList.remove('active');drawTr();};
-idDaily.onclick=()=>{iMode='daily';idDaily.classList.add('active');idWk.classList.remove('active');drawIdx();};
-idWk.onclick=()=>{iMode='wk';idWk.classList.add('active');idDaily.classList.remove('active');drawIdx();};
-document.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-sf]').forEach(x=>x.classList.remove('active'));b.classList.add('active');sFil=b.dataset.sf;drawSec();});
-document.querySelectorAll('[data-stf]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-stf]').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderStk(b.dataset.stf);});
-gSearch.oninput = e => renderGloss(e.target.value);
-[vRng,spxIn,y10R,y2R,y3mR,fgR,maR].forEach(el=>el.oninput=upCalc);
-themeBtn.onclick=()=>{const dk=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dk?'light':'dark';themeBtn.textContent=dk?'🌙 다크':'☀️ 라이트';drawTr();drawIdx();drawSec();drawBr();};
+document.getElementById('assetSel').onchange = e => loadChartSymbol(e.target.value);
+document.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => applyTimeRange(b.dataset.rng));
+document.querySelectorAll('[data-dmode]').forEach(b => b.onclick = () => setDrawMode(b.dataset.dmode));
+[20, 50, 200].forEach(p => {
+  document.getElementById(`ma${p}Btn`).onclick = e => {
+    maOn[p] = !maOn[p]; e.target.classList.toggle('active', maOn[p]); loadChartSymbol(currentSym);
+  };
+});
+document.getElementById('addManualHline').onclick = () => {
+  const val = parseFloat(document.getElementById('manualPrice').value);
+  if (!isFinite(val)) return alert('가격을 입력해 주세요.');
+  addDrawing(currentSym, { id: Date.now(), type: 'hline', price: val, color: lineColor.value, memo: lineMemo.value.trim() || `수평선 ${val}` });
+  manualPrice.value = ''; lineMemo.value = '';
+};
+document.getElementById('clearDrawingsBtn').onclick = () => {
+  if (!confirm('현재 종목에 저장된 모든 선을 삭제할까요?')) return;
+  const all = loadLS(LS_DRAW, {}); delete all[currentSym]; saveLS(LS_DRAW, all); renderDrawingsOnChart();
+};
+document.getElementById('backupBtn').onclick = () => {
+  const payload = JSON.stringify({ drawings: loadLS(LS_DRAW, {}), alerts: getAllAlerts() });
+  const input = prompt('아래 백업 코드를 복사해 다른 기기에 붙여넣거나, 복원할 백업 코드를 붙여넣고 확인을 누르세요:', payload);
+  if (input && input !== payload) {
+    try {
+      const parsed = JSON.parse(input);
+      if (parsed.drawings) saveLS(LS_DRAW, parsed.drawings);
+      if (parsed.alerts) saveLS(LS_ALERT, parsed.alerts);
+      renderDrawingsOnChart(); renderAlerts(); alert('복원 완료!');
+    } catch { alert('올바른 백업 코드가 아닙니다.'); }
+  }
+};
+document.getElementById('addAlertBtn').onclick = () => {
+  const val = parseFloat(alVal.value);
+  if (!isFinite(val)) return alert('목표 수치를 입력해 주세요.');
+  const rules = getAllAlerts();
+  rules.push({ target: alTarget.value, op: alOp.value, value: val, tag: alTag.value, memo: alMemo.value.trim() });
+  saveLS(LS_ALERT, rules); alVal.value = ''; alMemo.value = ''; renderAlerts();
+};
+document.getElementById('copyAlertsBtn').onclick = async () => {
+  const txt = JSON.stringify({ send_daily_briefing: true, dashboard_url: location.href.split('?')[0], rules: getAllAlerts() }, null, 2);
+  try { await navigator.clipboard.writeText(txt); alert('alerts.json 내용이 복사되었습니다! GitHub의 alerts.json에 붙여넣으면 휴대폰 자동 푸시에도 적용됩니다.'); }
+  catch { prompt('아래 내용을 복사해 GitHub alerts.json에 붙여넣으세요:', txt); }
+};
+ycBtn.onclick = () => { yMode = 'curve'; ycBtn.classList.add('active'); ysBtn.classList.remove('active'); drawTreasury(); };
+ysBtn.onclick = () => { yMode = 'series'; ysBtn.classList.add('active'); ycBtn.classList.remove('active'); drawTreasury(); };
+document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-sf]').forEach(x => x.classList.remove('active')); b.classList.add('active'); sFil = b.dataset.sf; drawSectors(); });
+document.querySelectorAll('[data-stf]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-stf]').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderAIAndStocks(b.dataset.stf); });
+gSearch.oninput = e => renderGlossary(e.target.value);
+themeBtn.onclick = () => {
+  const dk = document.documentElement.dataset.theme === 'dark';
+  document.documentElement.dataset.theme = dk ? 'light' : 'dark';
+  themeBtn.textContent = dk ? '🌙 다크' : '☀️ 라이트';
+  const c = getColors();
+  if (tvChart) tvChart.applyOptions({ layout: { background: { color: c.bg }, textColor: c.txt }, grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } } });
+  drawTreasury(); drawSectors(); drawBreadth();
+};
 
-drawTr(); drawIdx(); drawSec(); drawBr(); renderStk(); renderGloss(); upCalc();
+// --- BOOTSTRAP ---
+fetch('./data.json?v=' + Date.now())
+  .then(r => { if (!r.ok) throw new Error('data.json을 찾을 수 없습니다. GitHub Actions를 1회 실행해 주세요.'); return r.json(); })
+  .then(json => {
+    D = json;
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('appMain').style.display = 'block';
+    document.getElementById('metaLine').textContent = `확정 거래일: ${D.trade_date} 미 정규장 마감 | 자동 갱신: ${D.updated_kst}`;
+    buildAssetSelector();
+    initTVChart();
+    loadChartSymbol('^GSPC');
+    drawTreasury();
+    drawSectors();
+    drawBreadth();
+    renderAIAndStocks();
+    renderAlerts();
+    renderGlossary();
+    initCalcs();
+  })
+  .catch(err => { document.getElementById('loading').innerHTML = `<b class="dn">${err.message}</b>`; });
 </script>
 </body>
 </html>
