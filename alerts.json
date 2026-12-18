@@ -1,6 +1,6 @@
 {
   "send_daily_briefing": true,
-  "dashboard_url": "https://sungjuroh.github.io/us-market-dashboard/",
+  "dashboard_url": "https://sungjuroh.github.io/USA-Market-Dashboard/",
   "rules": [
     { "target": "^GSPC", "op": "<=", "value": 7000, "tag": "매수관심", "memo": "S&P 500 7,000선 하회" },
     { "target": "SOXL", "op": "<=", "value": 30, "tag": "매수", "memo": "SOXL 1차 분할매수 구간" },
