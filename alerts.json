@@ -2,6 +2,7 @@
   "send_daily_briefing": true,
   "dashboard_url": "https://sungjuroh.github.io/USA-Market-Dashboard/",
   "rules": [
+    { "target": "^GSPC", "op": ">=", "value": 100, "tag": "테스트", "memo": "실시간 알림 정상 작동!" },
     { "target": "^GSPC", "op": "<=", "value": 7000, "tag": "매수관심", "memo": "S&P 500 7,000선 하회" },
     { "target": "SOXL", "op": "<=", "value": 30, "tag": "매수", "memo": "SOXL 1차 분할매수 구간" },
     { "target": "TQQQ", "op": ">=", "value": 100, "tag": "매도", "memo": "TQQQ 익절 구간 점검" },
