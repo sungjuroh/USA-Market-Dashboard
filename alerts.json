@@ -1,0 +1,12 @@
+{
+  "send_daily_briefing": true,
+  "dashboard_url": "https://sungjuroh.github.io/us-market-dashboard/",
+  "rules": [
+    { "target": "^GSPC", "op": "<=", "value": 7000, "tag": "매수관심", "memo": "S&P 500 7,000선 하회" },
+    { "target": "SOXL", "op": "<=", "value": 30, "tag": "매수", "memo": "SOXL 1차 분할매수 구간" },
+    { "target": "TQQQ", "op": ">=", "value": 100, "tag": "매도", "memo": "TQQQ 익절 구간 점검" },
+    { "target": "US10Y", "op": ">=", "value": 5.0, "tag": "매크로경계", "memo": "미 국채 10년물 5% 돌파" },
+    { "target": "VIX", "op": ">=", "value": 25, "tag": "매크로경계", "memo": "VIX 고변동성 구간 진입" },
+    { "target": "FEAR_GREED", "op": "<=", "value": 25, "tag": "역발상매수", "memo": "CNN 극단적 공포 진입" }
+  ]
+}
