@@ -48,7 +48,6 @@
     .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;background:var(--elev);border:1px solid var(--bd);border-radius:9px}
     select,input[type=text],input[type=number]{background:var(--elev);color:var(--txt);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font-size:.8rem}
 
-    /* Interactive Chart + Draggable SVG Overlay */
     #tvChartWrap{position:relative;width:100%;height:430px;border-radius:9px;overflow:hidden;border:1px solid var(--bd);background:var(--elev)}
     @media(max-width:640px){#tvChartWrap{height:350px}}
     #tvChart{width:100%;height:100%}
@@ -89,6 +88,7 @@
       <div class="sub" id="metaLine">데이터 로딩 중...</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="syncBtn" class="btn wnb" onclick="configureCloudSync()">☁️ 실시간 자동동기화 연결</button>
       <span class="badge" id="symCountBadge">종목 로딩 중</span>
       <span class="badge" id="aiBadge">AI 확인 중</span>
       <button id="themeBtn" class="btn">☀️ 라이트</button>
@@ -130,12 +130,11 @@
               <option value="us_etc">미국 금융·헬스·에너지·방산</option>
               <option value="kr">한국 코스피·코스닥 대표주</option>
             </select>
-            <input type="text" id="symSearch" placeholder="종목 검색 (예: 삼성, SOXL, CNN)" style="width:165px" />
+            <input type="text" id="symSearch" placeholder="종목 검색 (예: 삼성, SOXL, USD)" style="width:165px" />
             <select id="assetSel" style="max-width:240px"></select>
           </div>
         </div>
 
-        <!-- 봉 주기 + 차트타입 + 이평선(5,20,60,200,600) -->
         <div class="toolbar">
           <span class="sub"><b>주기:</b></span>
           <button class="btn active" data-tf="D">일봉</button>
@@ -153,7 +152,6 @@
           <button class="btn" data-ma="600" style="border-color:#a78bfa">MA600</button>
         </div>
 
-        <!-- 기간 선택 바 -->
         <div class="toolbar">
           <span class="sub"><b>기간:</b></span>
           <button class="btn" data-rng="3M">3개월</button>
@@ -166,7 +164,6 @@
           <button class="btn wnb" style="margin-left:auto" onclick="loadChartSymbol('CNN_FG')">😱 CNN 공탐지수 (0~100) 차트</button>
         </div>
 
-        <!-- 선 그리기 + 수평선 매수/매도 알림 원클릭 연계 툴바 -->
         <div class="toolbar">
           <span class="sub"><b>그리기:</b></span>
           <button class="btn active" data-dmode="pan">👆 탐색/선드래그</button>
@@ -186,22 +183,19 @@
           <input type="text" id="lineMemo" placeholder="선 메모" style="width:105px" />
           <input type="number" id="manualPrice" placeholder="가격 입력" step="any" style="width:95px" />
           <button class="btn upb" id="addManualHline">+ 수평선</button>
-          <button class="btn" id="backupBtn">💾 백업</button>
         </div>
-        <div class="sub" id="drawHint" style="margin-bottom:6px">💡 등록된 수평선(위아래)과 추세선(양 끝점·몸통)을 직접 드래그해 이동할 수 있습니다. 수평선을 움직이면 연계된 알림 가격도 자동 변경됩니다.</div>
+        <div class="sub" id="drawHint" style="margin-bottom:6px">💡 상단 [☁️ 실시간 자동동기화 연결]에서 PIN을 1회만 입력하면, 선을 긋거나 드래그할 때마다 실시간 알림 서버에 즉시 자동 저장됩니다.</div>
 
-        <!-- 차트 + 드래그 가능한 SVG 오버레이 -->
         <div id="tvChartWrap">
           <div id="tvChart"></div>
           <svg id="drawOverlay"></svg>
         </div>
 
-        <!-- 현재 종목 저장된 선 & 알림 연계 목록 -->
         <div style="margin-top:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-            <span class="sub"><b>현재 종목에 저장된 선 (드래그 즉시 자동 저장 · 알림 연계 가능)</b></span>
+            <span class="sub"><b>현재 종목에 저장된 선</b> <span id="syncStatusInline" class="badge"></span></span>
             <div style="display:flex;gap:6px">
-              <button class="btn active" onclick="copyAlertsJson()">📋 GitHub alerts.json 복사</button>
+              <button class="btn" onclick="syncToCloud(true)">☁️ 지금 강제 동기화</button>
               <button class="btn danger" id="clearDrawingsBtn">이 종목 선 삭제</button>
             </div>
           </div>
@@ -209,7 +203,6 @@
         </div>
       </div>
 
-      <!-- CNN 공포·탐욕 지수 (0~100) + VIX 공포지표 전용 패널 -->
       <div class="g2">
         <div class="card">
           <div class="chead">
@@ -310,10 +303,10 @@
       <div class="card">
         <div class="chead">
           <div>
-            <div class="ctitle">통합 매수/매도 &amp; 매크로 알림 관리기</div>
-            <div class="sub">1번 탭 수평선에서 연계한 알림과 아래 매크로 알림이 모두 통합 표시됩니다.</div>
+            <div class="ctitle">통합 매수/매도 &amp; 매크로 실시간 알림 관리기</div>
+            <div class="sub">GitHub 복사 없이 추가·삭제 즉시 Cloudflare 1분 실시간 서버에 자동 저장됩니다.</div>
           </div>
-          <button class="btn active" onclick="copyAlertsJson()">📋 GitHub용 alerts.json 복사</button>
+          <button class="btn active" onclick="syncToCloud(true)">☁️ 지금 클라우드 동기화</button>
         </div>
         <div class="toolbar">
           <select id="alTarget">
@@ -375,8 +368,10 @@
 </div>
 
 <script>
+const WORKER_URL = 'https://stock-realtime-alert.sgn3116.workers.dev';
 const LS_DRAW = 'us_dash_drawings_v3';
 const LS_ALERT = 'us_dash_alerts_v3';
+const LS_PIN = 'us_dash_sync_pin_v1';
 const MA_PERIODS = [5, 20, 60, 200, 600];
 const MA_COLORS = { 5:'#38bdf8', 20:'#f59e0b', 60:'#22c55e', 200:'#ef4444', 600:'#a78bfa' };
 
@@ -397,6 +392,96 @@ const sgn = n => (n > 0 ? '+' : '') + Number(n).toFixed(2) + '%';
 const cls = (n, inv=false) => (inv ? n <= 0 : n >= 0) ? 'up' : 'dn';
 const loadLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 const saveLS = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// --- CLOUDFLARE KV AUTO-SYNC ---
+function setSyncBadge(text, type = '') {
+  const btn = document.getElementById('syncBtn');
+  const inl = document.getElementById('syncStatusInline');
+  if (btn) {
+    btn.textContent = text;
+    btn.className = 'btn ' + (type === 'ok' ? 'upb' : (type === 'err' ? 'danger' : 'wnb'));
+  }
+  if (inl) {
+    inl.textContent = text;
+    inl.className = 'badge ' + (type === 'ok' ? 'up' : (type === 'err' ? 'dn' : 'wn'));
+  }
+}
+
+async function configureCloudSync() {
+  const cur = localStorage.getItem(LS_PIN) || '';
+  const input = prompt('Cloudflare에 설정한 SYNC_PIN 비밀번호를 입력하세요.\n(한 번만 입력하면 이후 선 그리기·알림이 실시간 서버에 자동 저장됩니다)', cur);
+  if (input === null) return;
+  const pin = input.trim();
+  if (!pin) {
+    localStorage.removeItem(LS_PIN);
+    setSyncBadge('☁️ 자동동기화 해제됨', 'warn');
+    return;
+  }
+  localStorage.setItem(LS_PIN, pin);
+  await syncFromCloud(true);
+}
+
+async function syncFromCloud(showAlert = false) {
+  const pin = localStorage.getItem(LS_PIN);
+  if (!pin) { setSyncBadge('☁️ 실시간 자동동기화 연결', 'warn'); return; }
+  setSyncBadge('☁️ 동기화 불러오는 중...', 'warn');
+  try {
+    const res = await fetch(`${WORKER_URL}/sync`, { headers: { 'X-Auth-Pin': pin } });
+    if (res.status === 401) {
+      setSyncBadge('❌ PIN 불일치 (다시 클릭)', 'err');
+      if (showAlert) alert('PIN 비밀번호가 Cloudflare SYNC_PIN과 다릅니다. 다시 확인해 주세요.');
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.empty) {
+      await syncToCloud(showAlert);
+      return;
+    }
+    if (data.drawings) saveLS(LS_DRAW, data.drawings);
+    if (Array.isArray(data.alerts)) saveLS(LS_ALERT, data.alerts);
+    renderOverlay(); renderDrawingsList(); renderAlerts();
+    const tm = new Date().toTimeString().slice(0, 8);
+    setSyncBadge(`☁️ 자동동기화 ON (${tm})`, 'ok');
+    if (showAlert) alert('클라우드 동기화 연결 완료! 이제 선이나 알림을 바꾸면 GitHub 작업 없이 실시간 서버에 자동 반영됩니다.');
+  } catch (e) {
+    setSyncBadge('⚠️ 동기화 연결 실패', 'err');
+    if (showAlert) alert('동기화 실패: ' + e.message);
+  }
+}
+
+async function syncToCloud(showAlert = false) {
+  const pin = localStorage.getItem(LS_PIN);
+  if (!pin) {
+    if (showAlert) configureCloudSync();
+    return;
+  }
+  setSyncBadge('☁️ 저장 중...', 'warn');
+  const cleanRules = getAllMergedAlerts().map(({ target, op, value, tag, memo }) => ({ target, op, value, tag, memo }));
+  try {
+    const res = await fetch(`${WORKER_URL}/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Pin': pin },
+      body: JSON.stringify({
+        drawings: loadLS(LS_DRAW, {}),
+        alerts: getStandaloneAlerts(),
+        rules: cleanRules,
+        dashboard_url: location.href.split('?')[0]
+      })
+    });
+    if (res.status === 401) {
+      setSyncBadge('❌ PIN 불일치 (다시 클릭)', 'err');
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const tm = new Date().toTimeString().slice(0, 8);
+    setSyncBadge(`☁️ 자동저장 완료 (${tm})`, 'ok');
+    if (showAlert) alert(`실시간 알림 ${cleanRules.length}건과 차트 선이 Cloudflare 서버에 즉시 저장되었습니다!`);
+  } catch (e) {
+    setSyncBadge('⚠️ 자동저장 실패', 'err');
+    if (showAlert) alert('저장 실패: ' + e.message);
+  }
+}
 
 function getColors() {
   const dk = document.documentElement.dataset.theme === 'dark';
@@ -421,7 +506,6 @@ function getMetricValues() {
   return map;
 }
 
-// --- RESAMPLING (일/주/월/연봉) ---
 function weekKey(dateStr) {
   const d = new Date(dateStr + 'T00:00:00Z');
   const day = d.getUTCDay() || 7;
@@ -437,19 +521,13 @@ function resampleOHLC(rawRows, tf) {
     const key = tf === 'W' ? weekKey(t) : (tf === 'M' ? t.slice(0, 7) : t.slice(0, 4));
     const cur = map.get(key);
     if (!cur) map.set(key, { time: t, open: o, high: h, low: l, close: c });
-    else {
-      cur.time = t;
-      if (h > cur.high) cur.high = h;
-      if (l < cur.low) cur.low = l;
-      cur.close = c;
-    }
+    else { cur.time = t; if (h > cur.high) cur.high = h; if (l < cur.low) cur.low = l; cur.close = c; }
   }
   return Array.from(map.values());
 }
 
 function calcMA(bars, period) {
-  const out = [];
-  let sum = 0;
+  const out = []; let sum = 0;
   for (let i = 0; i < bars.length; i++) {
     sum += bars[i].close;
     if (i >= period) sum -= bars[i - period].close;
@@ -458,15 +536,10 @@ function calcMA(bars, period) {
   return out;
 }
 
-// --- SYMBOL SELECTOR WITH CATEGORY + SEARCH ---
 function populateAssetSelect() {
   const cat = document.getElementById('catSel').value;
   const q = document.getElementById('symSearch').value.trim().toLowerCase();
-  const list = Object.values(D.meta).filter(m => {
-    const okCat = cat === 'all' || m.cat === cat;
-    const okQ = !q || m.ticker.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
-    return okCat && okQ;
-  });
+  const list = Object.values(D.meta).filter(m => (cat === 'all' || m.cat === cat) && (!q || m.ticker.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)));
   let html = '';
   if ((cat === 'all' || cat === 'macro') && (!q || 'cnn 공포 탐욕 fear greed'.includes(q))) {
     html += `<option value="CNN_FG">😱 CNN 공포·탐욕 지수 (0~100) · 현재 ${D.fg.score}</option>`;
@@ -496,10 +569,8 @@ function buildKPIs() {
   ).join('');
 }
 
-// --- CHART INIT & LAZY DATA LOADER ---
 function initTVChart() {
-  const el = document.getElementById('tvChart');
-  const c = getColors();
+  const el = document.getElementById('tvChart'), c = getColors();
   tvChart = LightweightCharts.createChart(el, {
     layout: { background: { color: c.bg }, textColor: c.txt },
     grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
@@ -510,21 +581,15 @@ function initTVChart() {
     handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
   });
 
-  new ResizeObserver(() => {
-    tvChart.applyOptions({ width: el.clientWidth, height: el.clientHeight });
-    renderOverlay();
-  }).observe(el);
-
+  new ResizeObserver(() => { tvChart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); renderOverlay(); }).observe(el);
   tvChart.timeScale().subscribeVisibleLogicalRangeChange(renderOverlay);
   tvChart.subscribeCrosshairMove(renderOverlay);
   el.addEventListener('wheel', () => requestAnimationFrame(renderOverlay), { passive: true });
   el.addEventListener('pointerup', () => requestAnimationFrame(renderOverlay));
 
-  // Y축 오토스케일 동기화 (가벼운 감지 루프)
   setInterval(() => {
     if (!mainSeries || !tvChart) return;
-    const topP = mainSeries.coordinateToPrice(10);
-    const botP = mainSeries.coordinateToPrice(300);
+    const topP = mainSeries.coordinateToPrice(10), botP = mainSeries.coordinateToPrice(300);
     const key = `${topP?.toFixed?.(3)}_${botP?.toFixed?.(3)}`;
     if (key !== lastYBounds) { lastYBounds = key; renderOverlay(); }
   }, 180);
@@ -558,9 +623,7 @@ function initTVChart() {
         if (p1.time === p2.time) return;
         if (p1.time > p2.time) [p1, p2] = [p2, p1];
         addDrawing(currentSym, { id: Date.now(), type: 'trend', p1, p2, color, memo: memo || '추세선' });
-        trendPt1 = null;
-        document.getElementById('lineMemo').value = '';
-        setDrawMode('pan');
+        trendPt1 = null; document.getElementById('lineMemo').value = ''; setDrawMode('pan');
       }
     }
   });
@@ -579,25 +642,19 @@ async function fetchSymbolHistory(sym) {
 
 async function loadChartSymbol(sym) {
   if (!sym) return;
-  currentSym = sym;
-  buildKPIs();
-  populateAssetSelect();
+  currentSym = sym; buildKPIs(); populateAssetSelect();
   document.getElementById('assetSel').value = sym;
   document.getElementById('chartMeta').textContent = '차트 데이터 불러오는 중...';
 
   const rawRows = await fetchSymbolHistory(sym);
-  if (!rawRows.length) {
-    document.getElementById('chartMeta').textContent = '이 종목의 히스토리 데이터가 없습니다.';
-    return;
-  }
+  if (!rawRows.length) { document.getElementById('chartMeta').textContent = '히스토리 데이터가 없습니다.'; return; }
 
   currentBars = resampleOHLC(rawRows, currentTF);
-  const m = D.meta[sym];
-  const tfLabel = { D:'일봉', W:'주봉', M:'월봉', Y:'연봉' }[currentTF];
+  const m = D.meta[sym], tfLabel = { D:'일봉', W:'주봉', M:'월봉', Y:'연봉' }[currentTF];
 
   if (sym === 'CNN_FG') {
     document.getElementById('chartTitle').textContent = `😱 CNN 공포·탐욕 지수 (0~100) — 현재 ${D.fg.score} (${D.fg.rating}) [${tfLabel}]`;
-    document.getElementById('chartMeta').textContent = `실측 기간: ${D.fg.since} ~ 최근 (${D.fg.count}일 실측) · 25 이하 극단적 공포 / 75 이상 극단적 탐욕`;
+    document.getElementById('chartMeta').textContent = `실측 기간: ${D.fg.since} ~ 최근 (${D.fg.count}일 실측)`;
   } else {
     document.getElementById('chartTitle').textContent = `${m.name} (${m.ticker}) — ${fmt(m.last)} (${sgn(m.pct)}) [${tfLabel}]`;
     document.getElementById('chartMeta').textContent = `최초일: ${m.since} (${m.bars.toLocaleString()}일) | 주간 ${sgn(m.wk)} | YTD ${sgn(m.ytd)} | 200일선 ${m.ma200?fmt(m.ma200):'-'} | RSI ${m.rsi}`;
@@ -607,22 +664,16 @@ async function loadChartSymbol(sym) {
   MA_PERIODS.forEach(p => { if (maSeries[p]) { tvChart.removeSeries(maSeries[p]); maSeries[p] = null; } });
   fgZoneLines = [];
 
-  const c = getColors();
-  const useLine = (sym === 'CNN_FG' || currentStyle === 'line');
-
+  const c = getColors(), useLine = (sym === 'CNN_FG' || currentStyle === 'line');
   if (useLine) {
     mainSeries = tvChart.addAreaSeries({
       lineColor: sym === 'CNN_FG' ? '#f59e0b' : c.ac,
       topColor: sym === 'CNN_FG' ? 'rgba(245,158,11,0.32)' : 'rgba(56,189,248,0.28)',
-      bottomColor: 'rgba(56,189,248,0.02)',
-      lineWidth: 2
+      bottomColor: 'rgba(56,189,248,0.02)', lineWidth: 2
     });
     mainSeries.setData(currentBars.map(b => ({ time: b.time, value: b.close })));
   } else {
-    mainSeries = tvChart.addCandlestickSeries({
-      upColor: '#ef4444', downColor: '#3b82f6', borderVisible: false,
-      wickUpColor: '#ef4444', wickDownColor: '#3b82f6'
-    });
+    mainSeries = tvChart.addCandlestickSeries({ upColor:'#ef4444', downColor:'#3b82f6', borderVisible:false, wickUpColor:'#ef4444', wickDownColor:'#3b82f6' });
     mainSeries.setData(currentBars);
   }
 
@@ -634,10 +685,7 @@ async function loadChartSymbol(sym) {
 
   MA_PERIODS.forEach(p => {
     if (maOn[p] && currentBars.length >= p) {
-      maSeries[p] = tvChart.addLineSeries({
-        color: MA_COLORS[p], lineWidth: p >= 200 ? 2 : 1.3,
-        priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
-      });
+      maSeries[p] = tvChart.addLineSeries({ color: MA_COLORS[p], lineWidth: p >= 200 ? 2 : 1.3, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
       maSeries[p].setData(calcMA(currentBars, p));
     }
   });
@@ -651,28 +699,18 @@ function applyTimeRange(rng) {
   currentRng = rng;
   document.querySelectorAll('[data-rng]').forEach(b => b.classList.toggle('active', b.dataset.rng === rng));
   if (!currentBars.length) return;
-  if (rng === 'MAX' || currentTF === 'Y') {
-    tvChart.timeScale().fitContent();
-    requestAnimationFrame(renderOverlay);
-    return;
-  }
-  const lastStr = currentBars[currentBars.length - 1].time;
-  const firstStr = currentBars[0].time;
-  const days = { '3M': 92, '6M': 183, '1Y': 365, '3Y': 365*3, '5Y': 365*5, '10Y': 365*10 }[rng];
+  if (rng === 'MAX' || currentTF === 'Y') { tvChart.timeScale().fitContent(); requestAnimationFrame(renderOverlay); return; }
+  const lastStr = currentBars[currentBars.length - 1].time, firstStr = currentBars[0].time;
+  const days = { '3M':92, '6M':183, '1Y':365, '3Y':1095, '5Y':1825, '10Y':3650 }[rng];
   const fromStr = new Date(new Date(lastStr).getTime() - days * 86400000).toISOString().slice(0, 10);
   tvChart.timeScale().setVisibleRange({ from: fromStr < firstStr ? firstStr : fromStr, to: lastStr });
   requestAnimationFrame(renderOverlay);
 }
 
-// --- DRAGGABLE SVG OVERLAY FOR HORIZONTAL & TREND LINES ---
 function timeToCoordX(timeStr) {
   if (!currentBars.length) return null;
   let lo = 0, hi = currentBars.length - 1, ans = hi;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (currentBars[mid].time >= timeStr) { ans = mid; hi = mid - 1; }
-    else lo = mid + 1;
-  }
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (currentBars[mid].time >= timeStr) { ans = mid; hi = mid - 1; } else lo = mid + 1; }
   return tvChart.timeScale().logicalToCoordinate(ans);
 }
 
@@ -680,25 +718,18 @@ function coordToNearestTime(x) {
   if (!currentBars.length) return null;
   const logical = tvChart.timeScale().coordinateToLogical(x);
   if (logical === null || !isFinite(logical)) return null;
-  const idx = Math.max(0, Math.min(currentBars.length - 1, Math.round(logical)));
-  return currentBars[idx].time;
+  return currentBars[Math.max(0, Math.min(currentBars.length - 1, Math.round(logical)))].time;
 }
 
 function renderOverlay() {
-  const svg = document.getElementById('drawOverlay');
-  const wrap = document.getElementById('tvChartWrap');
+  const svg = document.getElementById('drawOverlay'), wrap = document.getElementById('tvChartWrap');
   if (!svg || !mainSeries || !tvChart) return;
-
-  const rAxisW = (tvChart.priceScale('right')?.width?.() || 66);
-  const bAxisH = (tvChart.timeScale()?.height?.() || 28);
-  const plotW = Math.max(10, wrap.clientWidth - rAxisW);
-  const plotH = Math.max(10, wrap.clientHeight - bAxisH);
-  svg.setAttribute('width', plotW);
-  svg.setAttribute('height', plotH);
+  const plotW = Math.max(10, wrap.clientWidth - (tvChart.priceScale('right')?.width?.() || 66));
+  const plotH = Math.max(10, wrap.clientHeight - (tvChart.timeScale()?.height?.() || 28));
+  svg.setAttribute('width', plotW); svg.setAttribute('height', plotH);
 
   const list = (loadLS(LS_DRAW, {})[currentSym]) || [];
   let html = '';
-
   list.forEach(item => {
     if (item.type === 'hline') {
       const y = mainSeries.priceToCoordinate(item.price);
@@ -706,55 +737,40 @@ function renderOverlay() {
       const alertBadge = item.alertMode === 'buy' ? '🔔매수 ' : (item.alertMode === 'sell' ? '🔔매도 ' : '');
       const labelTxt = `${alertBadge}${fmt(item.price)} ${item.memo ? '· '+item.memo : ''}`;
       const tagW = Math.min(plotW - 12, Math.max(84, labelTxt.length * 7.2 + 16));
-      html += `
-        <g data-id="${item.id}" data-part="hline">
-          <line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="${item.color}" stroke-width="2" stroke-dasharray="6,4" />
-          <line class="svg-hit" data-id="${item.id}" data-part="hline" x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="transparent" stroke-width="18" />
-          <rect class="svg-hit" data-id="${item.id}" data-part="hline" x="${plotW - tagW - 4}" y="${y - 12}" width="${tagW}" height="22" rx="5" fill="${item.color}" />
-          <text x="${plotW - tagW + 3}" y="${y + 3}" fill="#0f172a" font-size="11" font-weight="800" style="pointer-events:none">${labelTxt}</text>
-        </g>`;
+      html += `<g data-id="${item.id}" data-part="hline">
+        <line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="${item.color}" stroke-width="2" stroke-dasharray="6,4" />
+        <line class="svg-hit" data-id="${item.id}" data-part="hline" x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="transparent" stroke-width="18" />
+        <rect class="svg-hit" data-id="${item.id}" data-part="hline" x="${plotW - tagW - 4}" y="${y - 12}" width="${tagW}" height="22" rx="5" fill="${item.color}" />
+        <text x="${plotW - tagW + 3}" y="${y + 3}" fill="#0f172a" font-size="11" font-weight="800" style="pointer-events:none">${labelTxt}</text>
+      </g>`;
     } else if (item.type === 'trend') {
       const x1 = timeToCoordX(item.p1.time), y1 = mainSeries.priceToCoordinate(item.p1.value);
       const x2 = timeToCoordX(item.p2.time), y2 = mainSeries.priceToCoordinate(item.p2.value);
       if ([x1, y1, x2, y2].some(v => v === null || !isFinite(v))) return;
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-      html += `
-        <g data-id="${item.id}">
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${item.color}" stroke-width="2.2" />
-          <line class="svg-hit-move" data-id="${item.id}" data-part="trend_body" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="18" />
-          <circle cx="${x1}" cy="${y1}" r="6" fill="${item.color}" stroke="#0f172a" stroke-width="2" style="pointer-events:none" />
-          <circle class="svg-handle" data-id="${item.id}" data-part="p1" cx="${x1}" cy="${y1}" r="16" fill="transparent" />
-          <circle cx="${x2}" cy="${y2}" r="6" fill="${item.color}" stroke="#0f172a" stroke-width="2" style="pointer-events:none" />
-          <circle class="svg-handle" data-id="${item.id}" data-part="p2" cx="${x2}" cy="${y2}" r="16" fill="transparent" />
-          ${item.memo ? `<text x="${mx}" y="${my - 8}" fill="${item.color}" font-size="11" font-weight="700" text-anchor="middle" style="pointer-events:none">${item.memo}</text>` : ''}
-        </g>`;
+      html += `<g data-id="${item.id}">
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${item.color}" stroke-width="2.2" />
+        <line class="svg-hit-move" data-id="${item.id}" data-part="trend_body" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="18" />
+        <circle cx="${x1}" cy="${y1}" r="6" fill="${item.color}" stroke="#0f172a" stroke-width="2" style="pointer-events:none" />
+        <circle class="svg-handle" data-id="${item.id}" data-part="p1" cx="${x1}" cy="${y1}" r="16" fill="transparent" />
+        <circle cx="${x2}" cy="${y2}" r="6" fill="${item.color}" stroke="#0f172a" stroke-width="2" style="pointer-events:none" />
+        <circle class="svg-handle" data-id="${item.id}" data-part="p2" cx="${x2}" cy="${y2}" r="16" fill="transparent" />
+        ${item.memo ? `<text x="${mx}" y="${my - 8}" fill="${item.color}" font-size="11" font-weight="700" text-anchor="middle" style="pointer-events:none">${item.memo}</text>` : ''}
+      </g>`;
     }
   });
   svg.innerHTML = html;
 }
 
-// Pointer Drag Handling on SVG Overlay
 const svgEl = document.getElementById('drawOverlay');
 svgEl.addEventListener('pointerdown', e => {
-  const tgt = e.target;
-  const id = Number(tgt.dataset?.id);
-  const part = tgt.dataset?.part;
+  const id = Number(e.target.dataset?.id), part = e.target.dataset?.part;
   if (!id || !part) return;
-  e.preventDefault();
-  e.stopPropagation();
-  svgEl.setPointerCapture(e.pointerId);
-
-  const all = loadLS(LS_DRAW, {});
-  const item = (all[currentSym] || []).find(x => x.id === id);
+  e.preventDefault(); e.stopPropagation(); svgEl.setPointerCapture(e.pointerId);
+  const item = (loadLS(LS_DRAW, {})[currentSym] || []).find(x => x.id === id);
   if (!item) return;
-
   const rect = document.getElementById('tvChartWrap').getBoundingClientRect();
-  dragState = {
-    id, part,
-    startX: e.clientX - rect.left,
-    startY: e.clientY - rect.top,
-    origItem: JSON.parse(JSON.stringify(item))
-  };
+  dragState = { id, part, startX: e.clientX - rect.left, startY: e.clientY - rect.top, origItem: JSON.parse(JSON.stringify(item)) };
   tvChart.applyOptions({ handleScroll: false, handleScale: false });
 });
 
@@ -762,26 +778,19 @@ svgEl.addEventListener('pointermove', e => {
   if (!dragState || !mainSeries) return;
   e.preventDefault();
   const rect = document.getElementById('tvChartWrap').getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
   const dec = D.meta[currentSym]?.cat === 'kr' ? 0 : 2;
-
-  const all = loadLS(LS_DRAW, {});
-  const list = all[currentSym] || [];
-  const item = list.find(it => it.id === dragState.id);
+  const all = loadLS(LS_DRAW, {}), item = (all[currentSym] || []).find(it => it.id === dragState.id);
   if (!item) return;
 
   if (dragState.part === 'hline') {
     const p = Number(mainSeries.coordinateToPrice(y));
     if (isFinite(p)) item.price = Number(p.toFixed(dec));
   } else if (dragState.part === 'p1' || dragState.part === 'p2') {
-    const p = Number(mainSeries.coordinateToPrice(y));
-    const t = coordToNearestTime(x);
+    const p = Number(mainSeries.coordinateToPrice(y)), t = coordToNearestTime(x);
     if (isFinite(p) && t) item[dragState.part] = { time: t, value: Number(p.toFixed(dec)) };
   } else if (dragState.part === 'trend_body') {
-    const orig = dragState.origItem;
-    const dx = x - dragState.startX;
-    const dy = y - dragState.startY;
+    const orig = dragState.origItem, dx = x - dragState.startX, dy = y - dragState.startY;
     const ox1 = timeToCoordX(orig.p1.time), oy1 = mainSeries.priceToCoordinate(orig.p1.value);
     const ox2 = timeToCoordX(orig.p2.time), oy2 = mainSeries.priceToCoordinate(orig.p2.value);
     if ([ox1, oy1, ox2, oy2].every(v => v !== null && isFinite(v))) {
@@ -805,57 +814,38 @@ function endDrag(e) {
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
   });
-  renderDrawingsList();
-  renderAlerts();
+  renderDrawingsList(); renderAlerts(); syncToCloud();
 }
 svgEl.addEventListener('pointerup', endDrag);
 svgEl.addEventListener('pointercancel', endDrag);
 
-// --- DRAWINGS & LINKED ALERTS CRUD ---
 function addDrawing(sym, item) {
-  const all = loadLS(LS_DRAW, {});
-  all[sym] = all[sym] || [];
-  all[sym].push(item);
-  saveLS(LS_DRAW, all);
-  renderOverlay();
-  renderDrawingsList();
-  renderAlerts();
+  const all = loadLS(LS_DRAW, {}); all[sym] = all[sym] || []; all[sym].push(item);
+  saveLS(LS_DRAW, all); renderOverlay(); renderDrawingsList(); renderAlerts(); syncToCloud();
 }
 
 function updateLineAlertMode(id, mode) {
-  const all = loadLS(LS_DRAW, {});
-  const item = (all[currentSym] || []).find(x => x.id === id);
+  const all = loadLS(LS_DRAW, {}), item = (all[currentSym] || []).find(x => x.id === id);
   if (!item) return;
   item.alertMode = mode;
   if (mode === 'buy') item.color = '#22c55e';
   if (mode === 'sell') item.color = '#ef4444';
-  saveLS(LS_DRAW, all);
-  renderOverlay();
-  renderDrawingsList();
-  renderAlerts();
+  saveLS(LS_DRAW, all); renderOverlay(); renderDrawingsList(); renderAlerts(); syncToCloud();
 }
 
 function deleteDrawing(id) {
-  const all = loadLS(LS_DRAW, {});
-  all[currentSym] = (all[currentSym] || []).filter(x => x.id !== id);
-  saveLS(LS_DRAW, all);
-  renderOverlay();
-  renderDrawingsList();
-  renderAlerts();
+  const all = loadLS(LS_DRAW, {}); all[currentSym] = (all[currentSym] || []).filter(x => x.id !== id);
+  saveLS(LS_DRAW, all); renderOverlay(); renderDrawingsList(); renderAlerts(); syncToCloud();
 }
 
 function renderDrawingsList() {
   const list = (loadLS(LS_DRAW, {})[currentSym]) || [];
-  const box = document.getElementById('drawList');
-  box.innerHTML = list.length ? list.map(i => {
+  document.getElementById('drawList').innerHTML = list.length ? list.map(i => {
     if (i.type === 'hline') {
       return `<div class="row-item">
-        <div>
-          <b style="color:${i.color}">● 수평선 ${fmt(i.price)}</b>
-          <span class="sub"> · ${i.memo || ''}</span>
-        </div>
+        <div><b style="color:${i.color}">● 수평선 ${fmt(i.price)}</b> <span class="sub">· ${i.memo || ''}</span></div>
         <div style="display:flex;gap:6px;align-items:center">
-          <select onchange="updateLineAlertMode(${i.id}, this.value)" title="수평선 알림 연계">
+          <select onchange="updateLineAlertMode(${i.id}, this.value)">
             <option value="none" ${(!i.alertMode||i.alertMode==='none')?'selected':''}>알림 OFF</option>
             <option value="buy" ${i.alertMode==='buy'?'selected':''}>🔔 매수 (&lt;= ${fmt(i.price)})</option>
             <option value="sell" ${i.alertMode==='sell'?'selected':''}>🔔 매도 (&gt;= ${fmt(i.price)})</option>
@@ -868,21 +858,19 @@ function renderDrawingsList() {
       <span><b style="color:${i.color}">● 추세선</b> (${i.p1.time} ${fmt(i.p1.value)} → ${i.p2.time} ${fmt(i.p2.value)}) · ${i.memo || ''}</span>
       <button class="btn danger" onclick="deleteDrawing(${i.id})">삭제</button>
     </div>`;
-  }).join('') : '<div class="sub">저장된 선이 없습니다. 위 [➖ 수평선]이나 [📐 추세선]으로 그려보세요.</div>';
+  }).join('') : '<div class="sub">저장된 선이 없습니다.</div>';
 }
 
 function setDrawMode(mode) {
   drawMode = mode; trendPt1 = null;
   document.querySelectorAll('[data-dmode]').forEach(b => b.classList.toggle('active', b.dataset.dmode === mode));
-  const hints = {
-    pan: '💡 탐색/드래그 모드: 차트 스크롤 또는 그려둔 수평선·추세선을 직접 드래그해 옮길 수 있습니다.',
-    hline: '➖ 수평선 모드: 차트에서 원하는 가격 높이를 터치/클릭하세요. (우측 알림 연계 선택 시 자동 등록)',
+  document.getElementById('drawHint').textContent = {
+    pan: '💡 탐색/드래그 모드: 그려둔 수평선·추세선을 드래그해 이동하면 실시간 서버에 자동 저장됩니다.',
+    hline: '➖ 수평선 모드: 차트에서 원하는 가격 높이를 터치/클릭하세요.',
     trend: '📐 추세선 모드: 시작점과 끝점을 순서대로 터치/클릭하세요.'
-  };
-  document.getElementById('drawHint').textContent = hints[mode];
+  }[mode];
 }
 
-// --- UNIFIED ALERTS (수평선 연계 알림 + 매크로/독립 알림 통합) ---
 function getStandaloneAlerts() {
   const local = loadLS(LS_ALERT, null);
   return local !== null ? local : (D.default_alerts || []);
@@ -891,17 +879,14 @@ function getStandaloneAlerts() {
 function getAllMergedAlerts() {
   const standalone = getStandaloneAlerts().map((r, idx) => ({ ...r, _src: 'standalone', _idx: idx }));
   const linked = [];
-  const allDraws = loadLS(LS_DRAW, {});
-  Object.entries(allDraws).forEach(([sym, items]) => {
+  Object.entries(loadLS(LS_DRAW, {})).forEach(([sym, items]) => {
     (items || []).forEach(it => {
       if (it.type === 'hline' && (it.alertMode === 'buy' || it.alertMode === 'sell')) {
         linked.push({
           target: sym === 'CNN_FG' ? 'FEAR_GREED' : sym,
           op: it.alertMode === 'buy' ? '<=' : '>=',
-          value: it.price,
-          tag: it.alertMode === 'buy' ? '매수' : '매도',
-          memo: `[차트선연계] ${it.memo || ''}`,
-          _src: 'line', _sym: sym, _id: it.id
+          value: it.price, tag: it.alertMode === 'buy' ? '매수' : '매도',
+          memo: `[차트선연계] ${it.memo || ''}`, _src: 'line', _sym: sym, _id: it.id
         });
       }
     });
@@ -910,10 +895,7 @@ function getAllMergedAlerts() {
 }
 
 function renderAlerts() {
-  const metrics = getMetricValues();
-  const merged = getAllMergedAlerts();
-  const triggered = [];
-
+  const metrics = getMetricValues(), merged = getAllMergedAlerts(), triggered = [];
   const rows = merged.map(r => {
     const cur = metrics[r.target];
     const hit = cur !== undefined && (r.op === '<=' ? cur <= Number(r.value) : cur >= Number(r.value));
@@ -927,11 +909,9 @@ function renderAlerts() {
         <span class="badge ${r.tag==='매수'?'up':(r.tag==='매도'?'dn':'wn')}">${r.tag}</span>
         ${r._src==='line' ? '<span class="badge">차트선 연계</span>' : ''}
         <b>${r.target}</b> ${r.op} ${fmt(r.value)} <span class="sub">(현재: ${cur!==undefined?fmt(cur):'N/A'}) · ${r.memo||''}</span>
-      </div>
-      ${delBtn}
+      </div>${delBtn}
     </div>`;
   });
-
   document.getElementById('alertList').innerHTML = rows.join('') || '<div class="sub">등록된 알림이 없습니다.</div>';
   const banner = document.getElementById('alertBanner');
   if (triggered.length) {
@@ -942,21 +922,8 @@ function renderAlerts() {
 }
 
 function removeStandaloneAlert(idx) {
-  const list = getStandaloneAlerts();
-  list.splice(idx, 1);
-  saveLS(LS_ALERT, list);
-  renderAlerts();
-}
-
-async function copyAlertsJson() {
-  const cleanRules = getAllMergedAlerts().map(({ target, op, value, tag, memo }) => ({ target, op, value, tag, memo }));
-  const txt = JSON.stringify({ send_daily_briefing: true, dashboard_url: location.href.split('?')[0], rules: cleanRules }, null, 2);
-  try {
-    await navigator.clipboard.writeText(txt);
-    alert(`총 ${cleanRules.length}개 알림(수평선 연계 포함)이 복사되었습니다! GitHub의 alerts.json에 붙여넣으면 실시간 푸시에도 즉시 반영됩니다.`);
-  } catch {
-    prompt('아래 내용을 복사해 GitHub alerts.json에 붙여넣으세요:', txt);
-  }
+  const list = getStandaloneAlerts(); list.splice(idx, 1);
+  saveLS(LS_ALERT, list); renderAlerts(); syncToCloud();
 }
 
 function jumpToChart(sym) {
@@ -967,17 +934,14 @@ function jumpToChart(sym) {
   document.getElementById('tvChartWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-// --- CNN F&G PANEL + CHART.JS CHARTS ---
 function renderFGPanel() {
   const fg = D.fg;
   document.getElementById('fgBigScore').textContent = `${fg.score} / 100`;
   const rb = document.getElementById('fgBigRating');
-  rb.textContent = fg.rating;
-  rb.className = 'badge ' + (fg.score <= 40 ? 'dn' : (fg.score >= 60 ? 'up' : 'wn'));
+  rb.textContent = fg.rating; rb.className = 'badge ' + (fg.score <= 40 ? 'dn' : (fg.score >= 60 ? 'up' : 'wn'));
   document.getElementById('fgPin').style.left = `${Math.max(2, Math.min(98, fg.score))}%`;
   document.getElementById('fgSub').textContent = `실측 DB: ${fg.since} ~ 최근 (${fg.count}일 누적)`;
-  document.getElementById('fgCompare').textContent = fg.prev_close !== undefined
-    ? `전일 ${fg.prev_close} · 1주전 ${fg.prev_week} · 1개월전 ${fg.prev_month} · 1년전 ${fg.prev_year}` : '';
+  document.getElementById('fgCompare').textContent = fg.prev_close !== undefined ? `전일 ${fg.prev_close} · 1주전 ${fg.prev_week} · 1개월전 ${fg.prev_month} · 1년전 ${fg.prev_year}` : '';
 }
 
 function drawTreasury() {
@@ -985,103 +949,57 @@ function drawTreasury() {
   const tr = D.treasury;
   const ds = yMode === 'curve'
     ? tr.dates.slice(-2).map((d, i) => ({ label: d, data: tr.curves[d], borderColor: i ? c.ac : c.wn, borderWidth: i ? 3 : 2, tension: 0.25 }))
-    : [
-        { label: '10Y', data: tr.dates.map(d => tr.curves[d][5]), borderColor: c.ac },
-        { label: '2Y', data: tr.dates.map(d => tr.curves[d][3]), borderColor: c.wn },
-        { label: '3M', data: tr.dates.map(d => tr.curves[d][1]), borderColor: c.dn }
-      ];
-  chTr = new Chart(document.getElementById('cTr'), {
-    type: 'line', data: { labels: yMode === 'curve' ? tr.maturities : tr.dates, datasets: ds },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.txt } } }, scales: { x: { ticks: { color: c.txt }, grid: { color: c.grid } }, y: { ticks: { color: c.txt }, grid: { color: c.grid } } } }
-  });
+    : [{ label:'10Y', data:tr.dates.map(d=>tr.curves[d][5]), borderColor:c.ac }, { label:'2Y', data:tr.dates.map(d=>tr.curves[d][3]), borderColor:c.wn }, { label:'3M', data:tr.dates.map(d=>tr.curves[d][1]), borderColor:c.dn }];
+  chTr = new Chart(document.getElementById('cTr'), { type:'line', data:{ labels: yMode==='curve'?tr.maturities:tr.dates, datasets:ds }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ labels:{ color:c.txt } } }, scales:{ x:{ ticks:{ color:c.txt }, grid:{ color:c.grid } }, y:{ ticks:{ color:c.txt }, grid:{ color:c.grid } } } } });
 }
 
 function drawSectors() {
   const c = getColors(); if (chSec) chSec.destroy();
   const secs = Object.values(D.meta).filter(x => x.cat === 'sector').sort((a, b) => b.pct - a.pct);
   const arr = secs.filter(s => sFil === 'all' || (sFil === 'up' && s.pct > 0) || (sFil === 'down' && s.pct < 0) || (sFil === 'defensive' && s.defensive));
-  chSec = new Chart(document.getElementById('cSec'), {
-    type: 'bar',
-    data: { labels: arr.map(s => `${s.name}(${s.ticker})`), datasets: [{ data: arr.map(s => s.pct), backgroundColor: arr.map(s => s.pct >= 0 ? c.up : c.dn), borderRadius: 5 }] },
-    options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      onClick: (_, els) => { if (els.length) jumpToChart(arr[els[0].index].ticker); },
-      plugins: { legend: { display: false } },
-      scales: { x: { ticks: { color: c.txt }, grid: { color: c.grid } }, y: { ticks: { color: c.txt }, grid: { color: c.grid } } }
-    }
-  });
+  chSec = new Chart(document.getElementById('cSec'), { type:'bar', data:{ labels:arr.map(s=>`${s.name}(${s.ticker})`), datasets:[{ data:arr.map(s=>s.pct), backgroundColor:arr.map(s=>s.pct>=0?c.up:c.dn), borderRadius:5 }] }, options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, onClick:(_,els)=>{ if(els.length) jumpToChart(arr[els[0].index].ticker); }, plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ color:c.txt }, grid:{ color:c.grid } }, y:{ ticks:{ color:c.txt }, grid:{ color:c.grid } } } } });
 }
 
 function drawBreadth() {
   const c = getColors(); if (chBr) chBr.destroy();
-  const secs = Object.values(D.meta).filter(x => x.cat === 'sector');
-  const upN = secs.filter(s => s.pct > 0).length, dnN = secs.length - upN;
-  chBr = new Chart(document.getElementById('cBr'), {
-    type: 'doughnut',
-    data: { labels: [`상승 섹터 (${upN})`, `하락 섹터 (${dnN})`], datasets: [{ data: [upN, dnN], backgroundColor: [c.up, c.dn], borderWidth: 0 }] },
-    options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: c.txt } } } }
-  });
+  const secs = Object.values(D.meta).filter(x => x.cat === 'sector'), upN = secs.filter(s => s.pct > 0).length;
+  chBr = new Chart(document.getElementById('cBr'), { type:'doughnut', data:{ labels:[`상승 섹터 (${upN})`, `하락 섹터 (${secs.length - upN})`], datasets:[{ data:[upN, secs.length - upN], backgroundColor:[c.up, c.dn], borderWidth:0 }] }, options:{ responsive:true, maintainAspectRatio:false, cutout:'60%', plugins:{ legend:{ position:'bottom', labels:{ color:c.txt } } } } });
 }
 
 function renderAIAndStocks(stkCat = 'us_semi') {
-  const ai = D.ai || {};
-  const badge = document.getElementById('aiBadge');
-  badge.textContent = ai.ai_enabled ? `✨ AI 자동해설 (${ai.model})` : '기본 모드 (API 미연동)';
+  const ai = D.ai || {}, badge = document.getElementById('aiBadge');
+  badge.textContent = ai.ai_enabled ? `✨ AI 자동해설 (${ai.model})` : '기본 모드';
   badge.className = 'badge ' + (ai.ai_enabled ? 'up' : 'wn');
-
   document.getElementById('aiHeadline').textContent = ai.headline || '';
-  document.getElementById('aiDrivers').innerHTML = (ai.drivers || []).map(d =>
-    `<div class="story ${d.type==='up'?'up':(d.type==='down'?'dn':'wn')}"><h4>${d.title}</h4><p>${d.detail}</p></div>`
-  ).join('');
-  document.getElementById('newsList').innerHTML = (D.news || []).map(n =>
-    `<li>[${n.source}] <a href="${n.link}" target="_blank" style="color:var(--acc)">${n.title}</a></li>`
-  ).join('');
-
+  document.getElementById('aiDrivers').innerHTML = (ai.drivers || []).map(d => `<div class="story ${d.type==='up'?'up':(d.type==='down'?'dn':'wn')}"><h4>${d.title}</h4><p>${d.detail}</p></div>`).join('');
+  document.getElementById('newsList').innerHTML = (D.news || []).map(n => `<li>[${n.source}] <a href="${n.link}" target="_blank" style="color:var(--acc)">${n.title}</a></li>`).join('');
   document.getElementById('gauges').innerHTML = `
-    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 vs 200일선 (${fmt(D.spx_ma200)})</span><span class="${cls(D.spx_ma_gap)}">${sgn(D.spx_ma_gap)}</span></div>
-      <div class="track"><div class="fill" style="width:${Math.min(100,Math.max(5,50+D.spx_ma_gap*4))}%;background:${D.spx_ma_gap>=0?'var(--up)':'var(--dn)'}"></div></div></div>
-    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 RSI(14)</span><span>${D.spx_rsi}</span></div>
-      <div class="track"><div class="fill" style="width:${D.spx_rsi}%;background:var(--acc)"></div></div></div>
-    <div class="gauge" style="margin-bottom:0"><div class="gmeta"><span>CNN 공포·탐욕</span><span>${D.fg.score} / 100 (${D.fg.rating})</span></div>
-      <div class="track"><div class="fill" style="width:${D.fg.score}%;background:${D.fg.score<=35?'var(--dn)':'var(--up)'}"></div></div></div>`;
+    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 vs 200일선 (${fmt(D.spx_ma200)})</span><span class="${cls(D.spx_ma_gap)}">${sgn(D.spx_ma_gap)}</span></div><div class="track"><div class="fill" style="width:${Math.min(100,Math.max(5,50+D.spx_ma_gap*4))}%;background:${D.spx_ma_gap>=0?'var(--up)':'var(--dn)'}"></div></div></div>
+    <div class="gauge"><div class="gmeta"><span>S&amp;P 500 RSI(14)</span><span>${D.spx_rsi}</span></div><div class="track"><div class="fill" style="width:${D.spx_rsi}%;background:var(--acc)"></div></div></div>
+    <div class="gauge" style="margin-bottom:0"><div class="gmeta"><span>CNN 공포·탐욕</span><span>${D.fg.score} / 100 (${D.fg.rating})</span></div><div class="track"><div class="fill" style="width:${D.fg.score}%;background:${D.fg.score<=35?'var(--dn)':'var(--up)'}"></div></div></div>`;
 
-  const list = Object.values(D.meta).filter(x => x.cat === stkCat);
-  const notes = ai.stock_notes || {};
-  document.getElementById('stkGrid').innerHTML = list.map(s => `
-    <div class="scard" onclick="jumpToChart('${s.ticker}')">
-      <div style="display:flex;justify-content:space-between"><b>${s.ticker}</b><b class="${cls(s.pct)}">${sgn(s.pct)}</b></div>
-      <div class="sub">${s.name} · ${fmt(s.last)}${s.cat==='kr'?'원':''} (주간 ${sgn(s.wk)})</div>
-      <div class="sub" style="margin-top:4px;color:var(--txt)">${notes[s.ticker] || `RSI ${s.rsi} · YTD ${sgn(s.ytd)}`}</div>
-    </div>`).join('');
-
-  document.getElementById('calBody').innerHTML = (ai.calendar || []).map(c =>
-    `<tr><td><b>${c.date}</b></td><td>${c.event}</td><td><span class="badge ${c.importance==='높음'?'dn':'wn'}">${c.importance}</span></td><td>${c.note}</td></tr>`
-  ).join('');
-
-  document.getElementById('scenarios').innerHTML = (ai.scenarios || []).map((s, i) => `
-    <div class="card">
-      <div class="chead"><div class="ctitle ${i===0?'up':(i===1?'wn':'dn')}">${s.title}</div><span class="badge">${s.prob}</span></div>
-      <div class="sub" style="margin-bottom:8px"><b>트리거:</b> ${s.trigger}</div>
-      <ul style="padding-left:16px;font-size:.81rem;color:var(--mut);display:grid;gap:4px">${(s.points||[]).map(p=>`<li>${p}</li>`).join('')}</ul>
-    </div>`).join('');
+  const list = Object.values(D.meta).filter(x => x.cat === stkCat), notes = ai.stock_notes || {};
+  document.getElementById('stkGrid').innerHTML = list.map(s => `<div class="scard" onclick="jumpToChart('${s.ticker}')"><div style="display:flex;justify-content:space-between"><b>${s.ticker}</b><b class="${cls(s.pct)}">${sgn(s.pct)}</b></div><div class="sub">${s.name} · ${fmt(s.last)}${s.cat==='kr'?'원':''} (주간 ${sgn(s.wk)})</div><div class="sub" style="margin-top:4px;color:var(--txt)">${notes[s.ticker] || `RSI ${s.rsi} · YTD ${sgn(s.ytd)}`}</div></div>`).join('');
+  document.getElementById('calBody').innerHTML = (ai.calendar || []).map(c => `<tr><td><b>${c.date}</b></td><td>${c.event}</td><td><span class="badge ${c.importance==='높음'?'dn':'wn'}">${c.importance}</span></td><td>${c.note}</td></tr>`).join('');
+  document.getElementById('scenarios').innerHTML = (ai.scenarios || []).map((s, i) => `<div class="card"><div class="chead"><div class="ctitle ${i===0?'up':(i===1?'wn':'dn')}">${s.title}</div><span class="badge">${s.prob}</span></div><div class="sub" style="margin-bottom:8px"><b>트리거:</b> ${s.trigger}</div><ul style="padding-left:16px;font-size:.81rem;color:var(--mut);display:grid;gap:4px">${(s.points||[]).map(p=>`<li>${p}</li>`).join('')}</ul></div>`).join('');
 }
 
 function renderGlossary(q = '') {
   const m = D.meta, tr = D.treasury;
   const terms = [
-    ['CNN 공포·탐욕 지수', '7개 시장 지표로 산출한 0~100 투자 심리(25↓ 극단적 공포, 75↑ 극단적 탐욕)', `현재 ${D.fg.score} (${D.fg.rating}) · ${D.fg.since}부터 실측 차트 지원`],
-    ['VIX 변동성 지수', 'S&P 500 옵션 가격에 반영된 향후 30일 예상 변동성', `${m['^VIX'].last} (일간 ±${(m['^VIX'].last/15.87).toFixed(2)}%)`],
-    ['이동평균선 (5/20/60/200/600)', '단기(5·20), 중기(60), 장기(200), 초장기 경기순환(600) 추세선', `S&P 500 200일선 ${fmt(D.spx_ma200)} (이격 ${sgn(D.spx_ma_gap)})`],
-    ['일봉·주봉·월봉·연봉', '동일 종목을 단기~초장기 호흡으로 묶어 큰 추세를 확인하는 봉 주기', '1번 탭 상단 주기 버튼으로 즉시 변환'],
-    ['수평선 & 알림 연계', '핵심 지지/저항 가격에 선을 긋고 매수·매도 알림까지 동시 연동', '선을 위아래로 드래그하면 알림 가격도 자동 이동'],
-    ['Par Yield', '미 재무부 공식 만기별 기준 국채 수익률', `10Y ${tr.y10}%, 2Y ${tr.y2}%, 3M ${tr.y3m}%`],
+    ['CNN 공포·탐욕 지수', '7개 지표로 산출한 0~100 투자 심리', `현재 ${D.fg.score} (${D.fg.rating})`],
+    ['VIX 변동성 지수', 'S&P 500 옵션 기반 30일 예상 변동성', `${m['^VIX'].last} (일간 ±${(m['^VIX'].last/15.87).toFixed(2)}%)`],
+    ['이동평균선 (5/20/60/200/600)', '단기·중기·장기·초장기 경기순환 추세선', `S&P 500 200일선 ${fmt(D.spx_ma200)} (${sgn(D.spx_ma_gap)})`],
+    ['일봉·주봉·월봉·연봉', '단기~초장기 호흡으로 큰 추세를 보는 봉 주기', '1번 탭 상단 주기 버튼 지원'],
+    ['수평선 자동 동기화', '차트 수평선과 실시간 푸시 알림 즉시 연동', '드래그 시 Cloudflare KV 자동 저장'],
+    ['Par Yield', '미 재무부 공식 만기별 국채 수익률', `10Y ${tr.y10}%, 2Y ${tr.y2}%, 3M ${tr.y3m}%`],
     ['장단기 금리차(10Y-2Y)', '10년물과 2년물 국채 금리 차이', `${tr.spread_10_2>=0?'+':''}${tr.spread_10_2}bp`],
     ['RSI(14)', '14기간 상대강도지수 (30↓ 과매도 / 70↑ 과매수)', `S&P 500 RSI ${D.spx_rsi}`],
     ['SOX 반도체 지수', '글로벌 핵심 반도체 30개 기업 지수', `${fmt(m['^SOX'].last)} (${sgn(m['^SOX'].pct)})`],
-    ['변동성 끌림', '횡보·급등락장에서 3배 레버리지 ETF 수익률이 녹는 현상', `TQQQ ${sgn(m['TQQQ']?.pct||0)}, SOXL ${sgn(m['SOXL']?.pct||0)}`],
+    ['변동성 끌림', '횡보·급등락장에서 레버리지 ETF가 녹는 현상', `TQQQ ${sgn(m['TQQQ']?.pct||0)}, SOXL ${sgn(m['SOXL']?.pct||0)}`],
     ['시장폭 (Breadth)', '지수 등락에 참여하는 섹터 확산도', `11개 섹터 중 ${Object.values(m).filter(x=>x.cat==='sector'&&x.pct>0).length}개 상승`],
     ['러셀 2000', '미국 중소형주 2,000개 지수', `${fmt(m['^RUT'].last)} (${sgn(m['^RUT'].pct)})`],
-    ['1σ 일간 레인지', 'VIX ÷ √252로 계산한 68% 확률 하루 등락폭', `±${(m['^VIX'].last/15.87).toFixed(2)}%`],
+    ['1σ 일간 레인지', 'VIX ÷ √252로 추정한 68% 확률 하루 등락폭', `±${(m['^VIX'].last/15.87).toFixed(2)}%`],
     ['YTD 수익률', '올해 첫 거래일 대비 누적 수익률', `S&P 500 ${sgn(m['^GSPC'].ytd)}, 코스피 ${sgn(m['^KS11']?.ytd||0)}`]
   ];
   const f = q.toLowerCase();
@@ -1101,11 +1019,9 @@ function initCalcs() {
     sp102.textContent = Math.round((+y10R.value - +y2R.value)*100) + ' bp';
     sp103.textContent = Math.round((+y10R.value - +y3mR.value)*100) + ' bp';
   };
-  [vRng, spxIn, y10R, y2R, y3mR].forEach(el => el.oninput = up);
-  up();
+  [vRng, spxIn, y10R, y2R, y3mR].forEach(el => el.oninput = up); up();
 }
 
-// --- EVENTS ---
 document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab-btn,.panel').forEach(e => e.classList.remove('active'));
   b.classList.add('active'); document.getElementById(b.dataset.t).classList.add('active');
@@ -1114,62 +1030,32 @@ document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => {
 catSel.onchange = () => { populateAssetSelect(); if (assetSel.value) loadChartSymbol(assetSel.value); };
 symSearch.oninput = () => populateAssetSelect();
 assetSel.onchange = e => loadChartSymbol(e.target.value);
-
-document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('[data-tf]').forEach(x => x.classList.remove('active'));
-  b.classList.add('active'); currentTF = b.dataset.tf; loadChartSymbol(currentSym);
-});
+document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-tf]').forEach(x => x.classList.remove('active')); b.classList.add('active'); currentTF = b.dataset.tf; loadChartSymbol(currentSym); });
 styleCandle.onclick = () => { currentStyle = 'candle'; styleCandle.classList.add('active'); styleLine.classList.remove('active'); loadChartSymbol(currentSym); };
 styleLine.onclick = () => { currentStyle = 'line'; styleLine.classList.add('active'); styleCandle.classList.remove('active'); loadChartSymbol(currentSym); };
-
-document.querySelectorAll('[data-ma]').forEach(b => b.onclick = () => {
-  const p = Number(b.dataset.ma); maOn[p] = !maOn[p]; b.classList.toggle('active', maOn[p]); loadChartSymbol(currentSym);
-});
+document.querySelectorAll('[data-ma]').forEach(b => b.onclick = () => { const p = Number(b.dataset.ma); maOn[p] = !maOn[p]; b.classList.toggle('active', maOn[p]); loadChartSymbol(currentSym); });
 document.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => applyTimeRange(b.dataset.rng));
 document.querySelectorAll('[data-dmode]').forEach(b => b.onclick = () => setDrawMode(b.dataset.dmode));
-
-lineAlertLink.onchange = e => {
-  if (e.target.value === 'buy') lineColor.value = '#22c55e';
-  if (e.target.value === 'sell') lineColor.value = '#ef4444';
-};
+lineAlertLink.onchange = e => { if (e.target.value === 'buy') lineColor.value = '#22c55e'; if (e.target.value === 'sell') lineColor.value = '#ef4444'; };
 
 addManualHline.onclick = () => {
-  const val = parseFloat(manualPrice.value);
-  if (!isFinite(val)) return alert('가격을 입력해 주세요.');
+  const val = parseFloat(manualPrice.value); if (!isFinite(val)) return alert('가격을 입력해 주세요.');
   const alertMode = lineAlertLink.value;
-  addDrawing(currentSym, {
-    id: Date.now(), type: 'hline', price: val, color: lineColor.value,
-    memo: lineMemo.value.trim() || (alertMode==='buy'?'매수 목표선':alertMode==='sell'?'매도 목표선':`수평선 ${val}`),
-    alertMode
-  });
+  addDrawing(currentSym, { id: Date.now(), type: 'hline', price: val, color: lineColor.value, memo: lineMemo.value.trim() || (alertMode==='buy'?'매수 목표선':alertMode==='sell'?'매도 목표선':`수평선 ${val}`), alertMode });
   manualPrice.value = ''; lineMemo.value = '';
 };
 
 clearDrawingsBtn.onclick = () => {
   if (!confirm('현재 종목에 저장된 모든 선(연계 알림 포함)을 삭제할까요?')) return;
   const all = loadLS(LS_DRAW, {}); delete all[currentSym]; saveLS(LS_DRAW, all);
-  renderOverlay(); renderDrawingsList(); renderAlerts();
-};
-
-backupBtn.onclick = () => {
-  const payload = JSON.stringify({ drawings: loadLS(LS_DRAW, {}), alerts: getStandaloneAlerts() });
-  const input = prompt('백업 코드를 복사하거나, 복원할 코드를 붙여넣고 확인을 누르세요:', payload);
-  if (input && input !== payload) {
-    try {
-      const parsed = JSON.parse(input);
-      if (parsed.drawings) saveLS(LS_DRAW, parsed.drawings);
-      if (parsed.alerts) saveLS(LS_ALERT, parsed.alerts);
-      renderOverlay(); renderDrawingsList(); renderAlerts(); alert('복원 완료!');
-    } catch { alert('올바른 백업 코드가 아닙니다.'); }
-  }
+  renderOverlay(); renderDrawingsList(); renderAlerts(); syncToCloud();
 };
 
 addAlertBtn.onclick = () => {
-  const val = parseFloat(alVal.value);
-  if (!isFinite(val)) return alert('목표 수치를 입력해 주세요.');
+  const val = parseFloat(alVal.value); if (!isFinite(val)) return alert('목표 수치를 입력해 주세요.');
   const rules = getStandaloneAlerts();
   rules.push({ target: alTarget.value, op: alOp.value, value: val, tag: alTag.value, memo: alMemo.value.trim() });
-  saveLS(LS_ALERT, rules); alVal.value = ''; alMemo.value = ''; renderAlerts();
+  saveLS(LS_ALERT, rules); alVal.value = ''; alMemo.value = ''; renderAlerts(); syncToCloud();
 };
 
 ycBtn.onclick = () => { yMode = 'curve'; ycBtn.classList.add('active'); ysBtn.classList.remove('active'); drawTreasury(); };
@@ -1187,10 +1073,9 @@ themeBtn.onclick = () => {
   drawTreasury(); drawSectors(); drawBreadth();
 };
 
-// --- BOOTSTRAP ---
 fetch('./data.json?v=' + Date.now())
   .then(r => { if (!r.ok) throw new Error('data.json이 없습니다. GitHub Actions를 1회 실행해 주세요.'); return r.json(); })
-  .then(json => {
+  .then(async json => {
     D = json;
     document.getElementById('loading').style.display = 'none';
     document.getElementById('appMain').style.display = 'block';
@@ -1201,14 +1086,11 @@ fetch('./data.json?v=' + Date.now())
     populateAssetSelect();
     initTVChart();
     renderFGPanel();
-    loadChartSymbol('^GSPC');
-    drawTreasury();
-    drawSectors();
-    drawBreadth();
+    await loadChartSymbol('^GSPC');
+    drawTreasury(); drawSectors(); drawBreadth();
     renderAIAndStocks('us_semi');
-    renderAlerts();
-    renderGlossary();
-    initCalcs();
+    renderAlerts(); renderGlossary(); initCalcs();
+    await syncFromCloud(false);
   })
   .catch(err => { document.getElementById('loading').innerHTML = `<b class="dn">${err.message}</b>`; });
 </script>
