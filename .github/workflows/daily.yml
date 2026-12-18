@@ -24,19 +24,17 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Generate data.json & check alerts
+      - name: Generate data.json & history files
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python update_dashboard.py
-      - name: Commit data.json
+      - name: Commit data.json & CNN F&G archive
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json
-          git diff --staged --quiet || git commit -m "Update market data"
+          git add data.json history/CNN_FG.json
+          git diff --staged --quiet || git commit -m "Update market data & CNN F&G archive"
           git push
       - name: Setup Pages
         uses: actions/configure-pages@v5
