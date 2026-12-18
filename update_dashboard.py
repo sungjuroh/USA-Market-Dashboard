@@ -1,24 +1,58 @@
 import json
+import os
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
-import requests
 import pandas as pd
+import requests
 import yfinance as yf
 
 KST = timezone(timedelta(hours=9))
 NOW_KST = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
 
-def get_hist(symbol, period="1y"):
-    df = yf.Ticker(symbol).history(period=period, auto_adjust=True)
-    return df.dropna(subset=["Close"]) if not df.empty else pd.DataFrame()
+ASSETS = [
+    # 주요 지수
+    ("^GSPC", "S&P 500", "index"),
+    ("^IXIC", "나스닥 종합", "index"),
+    ("^DJI", "다우존스", "index"),
+    ("^RUT", "러셀 2000", "index"),
+    ("^SOX", "필라델피아 반도체", "index"),
+    ("^VIX", "VIX 변동성", "index"),
+    # 국채 금리 (장기 차트용)
+    ("^TNX", "미 국채 10년물", "bond"),
+    ("^TYX", "미 국채 30년물", "bond"),
+    ("^FVX", "미 국채 5년물", "bond"),
+    ("^IRX", "미 국채 3개월물", "bond"),
+    # 11개 섹터 ETF
+    ("XLK", "정보기술(IT)", "sector"),
+    ("XLC", "커뮤니케이션", "sector"),
+    ("XLY", "경기소비재", "sector"),
+    ("XLP", "필수소비재", "sector"),
+    ("XLE", "에너지", "sector"),
+    ("XLF", "금융", "sector"),
+    ("XLV", "헬스케어", "sector"),
+    ("XLI", "산업재", "sector"),
+    ("XLB", "소재", "sector"),
+    ("XLRE", "부동산", "sector"),
+    ("XLU", "유틸리티", "sector"),
+    # 주요 종목 & 레버리지 ETF
+    ("NVDA", "엔비디아", "semi"),
+    ("AMD", "AMD", "semi"),
+    ("AVGO", "브로드컴", "semi"),
+    ("MU", "마이크론", "semi"),
+    ("GOOGL", "알파벳", "tech"),
+    ("MSFT", "마이크로소프트", "tech"),
+    ("AAPL", "애플", "tech"),
+    ("META", "메타", "tech"),
+    ("ORCL", "오라클", "tech"),
+    ("TSLA", "테슬라", "tech"),
+    ("TQQQ", "나스닥 3배 ETF", "etf"),
+    ("SOXL", "반도체 3배 ETF", "etf"),
+    ("QQQ", "나스닥100 ETF", "etf"),
+    ("SOXX", "반도체 ETF", "etf"),
+]
 
-def pct_change_last(df):
-    if len(df) < 2:
-        return 0.0, 0.0, 0.0
-    last = float(df["Close"].iloc[-1])
-    prev = float(df["Close"].iloc[-2])
-    diff = last - prev
-    pct = (diff / prev) * 100 if prev else 0.0
-    return round(last, 2), round(diff, 2), round(pct, 2)
+DEFENSIVE_SECTORS = {"XLP", "XLV", "XLRE", "XLU"}
+
 
 def calc_rsi(series, period=14):
     delta = series.diff()
@@ -26,9 +60,90 @@ def calc_rsi(series, period=14):
     loss = (-delta.clip(upper=0)).rolling(period).mean()
     rs = gain / loss.replace(0, pd.NA)
     rsi = 100 - (100 / (1 + rs))
-    return round(float(rsi.iloc[-1]), 2) if not rsi.dropna().empty else 50.0
+    valid = rsi.dropna()
+    return round(float(valid.iloc[-1]), 2) if not valid.empty else 50.0
 
-def fetch_treasury():
+
+def compress_history(close_series, is_bond=False):
+    """최근 3년은 일봉, 3년 이전~최초 시작일은 주봉으로 압축해 전 기간 스크롤 지원"""
+    s = close_series.dropna()
+    if s.empty:
+        return []
+    s.index = pd.to_datetime(s.index).tz_localize(None)
+    s = s[~s.index.duplicated(keep="last")].sort_index()
+    if is_bond:
+        s = s.apply(lambda v: v / 10.0 if v > 25 else v)
+
+    cutoff = s.index[-1] - pd.Timedelta(days=365 * 3)
+    old = s[s.index < cutoff].resample("W-FRI").last().dropna()
+    recent = s[s.index >= cutoff]
+    combined = pd.concat([old, recent])
+    combined = combined[~combined.index.duplicated(keep="last")].sort_index()
+    return [[idx.strftime("%Y-%m-%d"), round(float(val), 2)] for idx, val in combined.items()]
+
+
+def fetch_assets():
+    meta = {}
+    history = {}
+    trade_date = ""
+    spx_ma200, spx_ma_gap, spx_rsi = 0.0, 0.0, 50.0
+
+    for sym, name, cat in ASSETS:
+        try:
+            df = yf.Ticker(sym).history(period="max", auto_adjust=True)
+            if df.empty or "Close" not in df:
+                continue
+            s = df["Close"].dropna()
+            s.index = pd.to_datetime(s.index).tz_localize(None)
+            s = s[~s.index.duplicated(keep="last")].sort_index()
+            is_bond = cat == "bond"
+            if is_bond:
+                s = s.apply(lambda v: v / 10.0 if v > 25 else v)
+            if len(s) < 2:
+                continue
+
+            last = float(s.iloc[-1])
+            prev = float(s.iloc[-2])
+            diff = last - prev
+            pct = (diff / prev) * 100 if prev else 0.0
+            wk = ((last / float(s.iloc[-6])) - 1) * 100 if len(s) >= 6 else pct
+
+            cur_year = s.index[-1].year
+            prev_yr = s[s.index.year < cur_year]
+            ytd_base = float(prev_yr.iloc[-1]) if not prev_yr.empty else float(s.iloc[0])
+            ytd = ((last / ytd_base) - 1) * 100 if ytd_base else 0.0
+
+            ma200 = round(float(s.rolling(200).mean().iloc[-1]), 2) if len(s) >= 200 else 0.0
+            rsi14 = calc_rsi(s)
+
+            if sym == "^GSPC":
+                trade_date = s.index[-1].strftime("%Y-%m-%d")
+                spx_ma200 = ma200
+                spx_ma_gap = round(((last / ma200) - 1) * 100, 2) if ma200 else 0.0
+                spx_rsi = rsi14
+
+            meta[sym] = {
+                "ticker": sym,
+                "name": name,
+                "cat": cat,
+                "defensive": sym in DEFENSIVE_SECTORS,
+                "last": round(last, 2),
+                "diff": round(diff, 2),
+                "pct": round(pct, 2),
+                "wk": round(wk, 2),
+                "ytd": round(ytd, 2),
+                "ma200": ma200,
+                "rsi": rsi14,
+                "since": s.index[0].strftime("%Y-%m-%d"),
+            }
+            history[sym] = compress_history(s, is_bond=is_bond)
+        except Exception as e:
+            print(f"[WARN] Failed {sym}: {e}")
+
+    return meta, history, trade_date, spx_ma200, spx_ma_gap, spx_rsi
+
+
+def fetch_treasury(meta):
     year = datetime.now().year
     url = (
         f"https://home.treasury.gov/resource-center/data-chart-center/"
@@ -38,409 +153,300 @@ def fetch_treasury():
     cols = ["1 Mo", "3 Mo", "1 Yr", "2 Yr", "5 Yr", "10 Yr", "30 Yr"]
     labels = ["1M", "3M", "1Y", "2Y", "5Y", "10Y", "30Y"]
     try:
-        df = pd.read_csv(url)
-        df = df.head(5).iloc[::-1]
-        dates = [str(d)[:5] for d in df["Date"].tolist()]
-        curves = {}
+        df = pd.read_csv(url).dropna(subset=["10 Yr", "2 Yr"]).head(7).iloc[::-1]
+        dates, curves = [], {}
         for _, row in df.iterrows():
             d = str(row["Date"])[:5]
-            curves[d] = [round(float(row[c]), 2) for c in cols]
+            vals = [round(float(row[c]), 2) if pd.notna(row[c]) else 0.0 for c in cols]
+            dates.append(d)
+            curves[d] = vals
         latest = curves[dates[-1]]
-        return {"dates": dates, "maturities": labels, "curves": curves, "y10": latest[5], "y2": latest[3], "y3m": latest[1]}
+        return {
+            "dates": dates,
+            "maturities": labels,
+            "curves": curves,
+            "y10": latest[5],
+            "y2": latest[3],
+            "y3m": latest[1],
+            "spread_10_2": round((latest[5] - latest[3]) * 100),
+            "spread_10_3m": round((latest[5] - latest[1]) * 100),
+        }
     except Exception:
-        tnx = pct_change_last(get_hist("^TNX", "1mo"))[0] / 10.0
-        fvx = pct_change_last(get_hist("^FVX", "1mo"))[0] / 10.0
-        tyx = pct_change_last(get_hist("^TYX", "1mo"))[0] / 10.0
-        irx = pct_change_last(get_hist("^IRX", "1mo"))[0] / 10.0
+        y10 = meta.get("^TNX", {}).get("last", 4.5)
+        y30 = meta.get("^TYX", {}).get("last", 4.8)
+        y5 = meta.get("^FVX", {}).get("last", 4.3)
+        y3m = meta.get("^IRX", {}).get("last", 4.2)
         d = datetime.now().strftime("%m/%d")
-        vals = [round(irx, 2), round(irx, 2), round(irx, 2), round(fvx, 2), round(fvx, 2), round(tnx, 2), round(tyx, 2)]
-        return {"dates": [d], "maturities": labels, "curves": {d: vals}, "y10": vals[5], "y2": vals[3], "y3m": vals[1]}
+        vals = [y3m, y3m, y3m, y5, y5, y10, y30]
+        return {
+            "dates": [d],
+            "maturities": labels,
+            "curves": {d: vals},
+            "y10": y10,
+            "y2": y5,
+            "y3m": y3m,
+            "spread_10_2": round((y10 - y5) * 100),
+            "spread_10_3m": round((y10 - y3m) * 100),
+        }
+
 
 def fetch_fear_greed():
     try:
         r = requests.get(
             "https://production.dataviz.cnn.io/index/fearandgreed/graphdata",
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=10,
+            timeout=12,
         )
-        fg = r.json()["fear_and_greed"]
-        return round(float(fg["score"])), fg["rating"].title()
+        js = r.json()
+        fg = js["fear_and_greed"]
+        hist = []
+        seen = set()
+        for pt in js.get("fear_and_greed_historical", {}).get("data", []):
+            dt = datetime.fromtimestamp(pt["x"] / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+            if dt not in seen:
+                seen.add(dt)
+                hist.append([dt, round(float(pt["y"]), 1)])
+        hist.sort(key=lambda x: x[0])
+        return {"score": round(float(fg["score"])), "rating": fg["rating"].title(), "history": hist}
     except Exception:
-        return 50, "N/A"
+        return {"score": 50, "rating": "Neutral", "history": []}
 
-def collect_all():
-    idx_map = [
-        ("S&P 500", "^GSPC"), ("나스닥 종합", "^IXIC"), ("다우존스", "^DJI"),
-        ("러셀 2000", "^RUT"), ("필라델피아 반도체", "^SOX"), ("VIX 변동성", "^VIX")
+
+def fetch_news_headlines(limit=18):
+    feeds = [
+        ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839069"),
+        ("GoogleNews", "https://news.google.com/rss/search?q=US+stock+market+S%26P+500+Nasdaq+Treasury+when:1d&hl=en-US&gl=US&ceid=US:en"),
+        ("Yahoo", "https://finance.yahoo.com/news/rssindex"),
     ]
-    indices = {}
-    spx_ma200, spx_rsi, trade_date = 0.0, 50.0, ""
-    for name, sym in idx_map:
-        df = get_hist(sym, "1y")
-        last, diff, pct = pct_change_last(df)
-        wk_pct = round(((last / float(df["Close"].iloc[-6])) - 1) * 100, 2) if len(df) >= 6 else pct
-        indices[sym] = {"name": name, "last": last, "diff": diff, "pct": pct, "wk": wk_pct}
-        if sym == "^GSPC" and len(df) >= 200:
-            spx_ma200 = round(float(df["Close"].rolling(200).mean().iloc[-1]), 2)
-            spx_rsi = calc_rsi(df["Close"])
-            trade_date = df.index[-1].strftime("%Y-%m-%d")
+    headlines = []
+    seen = set()
+    for src, url in feeds:
+        try:
+            res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+            root = ET.fromstring(res.content)
+            for item in root.findall(".//item"):
+                title = (item.findtext("title") or "").strip()
+                link = (item.findtext("link") or "").strip()
+                if title and title not in seen:
+                    seen.add(title)
+                    headlines.append({"source": src, "title": title, "link": link})
+                if len(headlines) >= limit:
+                    return headlines
+        except Exception as e:
+            print(f"[WARN] RSS failed {src}: {e}")
+    return headlines
 
-    sec_map = [
-        ("정보기술(IT)", "XLK", "cyclical"), ("커뮤니케이션", "XLC", "cyclical"),
-        ("경기소비재", "XLY", "cyclical"), ("필수소비재", "XLP", "defensive"),
-        ("에너지", "XLE", "cyclical"), ("금융", "XLF", "cyclical"),
-        ("헬스케어", "XLV", "defensive"), ("산업재", "XLI", "cyclical"),
-        ("소재", "XLB", "cyclical"), ("부동산", "XLRE", "defensive"),
-        ("유틸리티", "XLU", "defensive")
-    ]
-    sectors = []
-    for name, sym, cat in sec_map:
-        last, _, pct = pct_change_last(get_hist(sym, "1mo"))
-        sectors.append({"name": name, "ticker": sym, "price": last, "val": pct, "cat": cat})
-    sectors.sort(key=lambda x: x["val"], reverse=True)
 
-    stk_map = [
-        ("NVDA", "엔비디아", "semi"), ("AMD", "AMD", "semi"), ("AVGO", "브로드컴", "semi"),
-        ("MU", "마이크론", "semi"), ("GOOGL", "알파벳", "tech"), ("MSFT", "마이크로소프트", "tech"),
-        ("AAPL", "애플", "tech"), ("META", "메타", "tech"), ("ORCL", "오라클", "tech"),
-        ("TSLA", "테슬라", "tech"), ("TQQQ", "나스닥 3배 ETF", "etf"), ("SOXL", "반도체 3배 ETF", "etf")
-    ]
-    stocks = []
-    for sym, name, cat in stk_map:
-        last, _, pct = pct_change_last(get_hist(sym, "1mo"))
-        stocks.append({"ticker": sym, "name": name, "price": last, "pct": pct, "cat": cat})
-
-    treasury = fetch_treasury()
-    fg_score, fg_rating = fetch_fear_greed()
-    ma_gap = round(((indices["^GSPC"]["last"] / spx_ma200) - 1) * 100, 2) if spx_ma200 else 0.0
-
-    return {
-        "updated_kst": NOW_KST,
-        "trade_date": trade_date or datetime.now().strftime("%Y-%m-%d"),
-        "indices": indices,
-        "spx_ma200": spx_ma200,
-        "spx_ma_gap": ma_gap,
-        "spx_rsi": spx_rsi,
-        "sectors": sectors,
-        "stocks": stocks,
-        "treasury": treasury,
-        "fg": {"score": fg_score, "rating": fg_rating},
+def generate_ai_analysis(trade_date, meta, treasury, fg, spx_ma200, spx_ma_gap, spx_rsi, headlines):
+    fallback = {
+        "ai_enabled": False,
+        "model": "none",
+        "headline": f"{trade_date} 미 정규장 마감: S&P 500 {meta.get('^GSPC', {}).get('pct', 0):+.2f}%, 나스닥 {meta.get('^IXIC', {}).get('pct', 0):+.2f}%, SOX {meta.get('^SOX', {}).get('pct', 0):+.2f}%",
+        "drivers": [
+            {"title": "AI 해설 대기 중", "detail": "GitHub Settings → Secrets에 GEMINI_API_KEY를 등록하면 매일 RSS 뉴스와 확정 데이터를 교차 분석한 한국어 시황 해설이 자동 생성됩니다.", "type": "warn"}
+        ],
+        "calendar": [
+            {"date": "주간 체크", "event": "미국 주요 거시지표(CPI/PPI/소매판매/고용)", "importance": "높음", "note": "GEMINI_API_KEY 연동 시 최신 일정이 자동 업데이트됩니다."}
+        ],
+        "scenarios": [
+            {"title": "강세 시나리오", "prob": "35%", "trigger": f"S&P 500 200일선({spx_ma200:,.2f}) 지지 및 VIX 안정", "points": ["기술·반도체 중심 추세 추종", "국채 10년물 금리 안정 여부 확인"]},
+            {"title": "중립·혼조 시나리오", "prob": "40%", "trigger": "거시지표 대기 속 섹터 순환매 지속", "points": ["박스권 지지/저항선 분할 대응", "실적 확실한 대형주 중심 선별"]},
+            {"title": "경계 시나리오", "prob": "25%", "trigger": "미 국채 10년물 급등 또는 VIX 25 돌파", "points": ["3배 레버리지(TQQQ/SOXL) 변동성 끌림 주의", "현금 비중 확보 및 손절선 준수"]},
+        ],
+        "stock_notes": {},
     }
 
-HTML_TEMPLATE = """<!DOCTYPE html>
-<html lang="ko" data-theme="dark">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<title>데일리 미국 증시 스터디 대시보드</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<style>
-  :root{--bg:#0b1120;--elev:#111827;--card:#161f33;--bd:#26334d;--txt:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--up:#22c55e;--dn:#ef4444;--wn:#f59e0b;}
-  [data-theme="light"]{--bg:#f1f5f9;--elev:#fff;--card:#fff;--bd:#dbe3ee;--txt:#0f172a;--mut:#475569;--acc:#0284c7;--up:#16a34a;--dn:#dc2626;--wn:#d97706;}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;background:var(--bg);color:var(--txt);line-height:1.5}
-  .wrap{max-width:1360px;margin:0 auto;padding:14px 14px 48px}
-  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;background:var(--elev);border:1px solid var(--bd);border-radius:12px;margin-bottom:12px}
-  h1{font-size:1.1rem} .sub{font-size:.78rem;color:var(--mut)}
-  .btn{background:var(--card);color:var(--txt);border:1px solid var(--bd);padding:6px 11px;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer}
-  .btn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
-  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-  @media(min-width:1100px){.kpi-grid{grid-template-columns:repeat(8,1fr)}}
-  @media(max-width:560px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
-  .kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}
-  .kpi .lbl{font-size:.72rem;color:var(--mut)} .kpi .val{font-size:1rem;font-weight:800;margin:2px 0} .kpi .chg{font-size:.74rem;font-weight:700}
-  .up{color:var(--up)} .dn{color:var(--dn)} .wn{color:var(--wn)}
-  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;border-bottom:1px solid var(--bd)}
-  .tab-btn{background:transparent;color:var(--mut);border:none;padding:8px 13px;border-radius:8px;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap}
-  .tab-btn.active{background:var(--acc);color:#fff}
-  .panel{display:none} .panel.active{display:block}
-  .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:14px}
-  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
-  @media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
-  .g2 .card,.g3 .card{margin-bottom:0}
-  .chead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .ctitle{font-size:.95rem;font-weight:700}
-  .cbox{position:relative;height:270px} .cbox.tall{height:330px} .cbox.sm{height:210px}
-  .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
-  .scard{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:10px}
-  .gauge{margin-bottom:12px} .gmeta{display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:4px}
-  .track{height:9px;background:var(--elev);border:1px solid var(--bd);border-radius:99px;overflow:hidden}
-  .fill{height:100%;border-radius:99px}
-  input[type=range]{width:100%;accent-color:var(--acc)}
-  input[type=text],input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--elev);color:var(--txt);margin-bottom:10px}
-  .res{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:10px;margin-top:8px}
-  .term{background:var(--elev);border:1px solid var(--bd);border-radius:9px;padding:12px;margin-bottom:8px}
-  .today{font-size:.78rem;background:rgba(56,189,248,.12);padding:6px 8px;border-radius:6px;margin-top:6px}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>데일리 미국 증시 스터디 대시보드</h1>
-      <div class="sub" id="metaLine"></div>
-    </div>
-    <button id="themeBtn" class="btn">☀️ 라이트</button>
-  </header>
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return fallback
 
-  <section class="kpi-grid" id="kpiBar"></section>
+    try:
+        from google import genai
+        from google.genai import types
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-t="t1">1. 국채·지수·섹터</button>
-    <button class="tab-btn" data-t="t2">2. 마감 해부 & 체력</button>
-    <button class="tab-btn" data-t="t3">3. 관전 포인트</button>
-    <button class="tab-btn" data-t="t4">4. VIX·금리 계산기</button>
-    <button class="tab-btn" data-t="t5">5. 14대 용어 사전</button>
-  </nav>
+        client = genai.Client(api_key=api_key)
+        snapshot = {
+            "trade_date": trade_date,
+            "indices": {k: {"last": v["last"], "pct": v["pct"], "wk": v["wk"]} for k, v in meta.items() if v["cat"] == "index"},
+            "sectors": sorted([{"name": v["name"], "ticker": k, "pct": v["pct"]} for k, v in meta.items() if v["cat"] == "sector"], key=lambda x: x["pct"], reverse=True),
+            "stocks": {k: {"last": v["last"], "pct": v["pct"]} for k, v in meta.items() if v["cat"] in ("semi", "tech", "etf")},
+            "treasury": {"10Y": treasury["y10"], "2Y": treasury["y2"], "spread_10_2_bp": treasury["spread_10_2"]},
+            "fear_greed": {"score": fg["score"], "rating": fg["rating"]},
+            "spx_tech": {"ma200": spx_ma200, "ma200_gap_pct": spx_ma_gap, "rsi14": spx_rsi},
+            "news_headlines": [h["title"] for h in headlines],
+        }
 
-  <section id="t1" class="panel active">
-    <div class="g2">
-      <div class="card">
-        <div class="chead"><div class="ctitle">미 국채 7개 만기 수익률</div>
-          <div><button class="btn active" id="ycBtn">수익률 곡선</button> <button class="btn" id="ysBtn">시계열</button></div>
-        </div>
-        <div class="cbox"><canvas id="cTr"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="chead"><div class="ctitle">6대 지수 등락률 (%)</div>
-          <div><button class="btn active" id="idDaily">일간</button> <button class="btn" id="idWk">주간(5일)</button></div>
-        </div>
-        <div class="cbox"><canvas id="cIdx"></canvas></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead"><div class="ctitle">S&amp;P 500 11개 섹터 ETF</div>
-        <div>
-          <button class="btn active" data-sf="all">전체</button>
-          <button class="btn" data-sf="up">상승</button>
-          <button class="btn" data-sf="down">하락</button>
-          <button class="btn" data-sf="defensive">방어</button>
-        </div>
-      </div>
-      <div class="cbox tall"><canvas id="cSec"></canvas></div>
-    </div>
-  </section>
+        prompt = f"""
+당신은 미국 증시 전문 애널리스트입니다. 아래 제공된 확정 마감 데이터와 최신 RSS 뉴스 헤드라인만 근거로 한국어 JSON 보고서를 작성하세요.
+제공되지 않은 숫자를 지어내지 마세요.
 
-  <section id="t2" class="panel">
-    <div class="g2">
-      <div class="card">
-        <div class="chead"><div class="ctitle">장 마감 자동 요약</div></div>
-        <div id="autoSummary" style="display:grid;gap:8px;font-size:.85rem"></div>
-      </div>
-      <div class="card">
-        <div class="chead"><div class="ctitle">섹터 시장폭 &amp; S&amp;P 500 내부 체력</div></div>
-        <div class="cbox sm"><canvas id="cBr"></canvas></div>
-        <div id="gauges" style="margin-top:12px"></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="chead"><div class="ctitle">핵심 종목 · 레버리지 ETF</div>
-        <div>
-          <button class="btn active" data-stf="all">전체</button>
-          <button class="btn" data-stf="semi">반도체</button>
-          <button class="btn" data-stf="tech">빅테크</button>
-          <button class="btn" data-stf="etf">3배 ETF</button>
-        </div>
-      </div>
-      <div class="sgrid" id="stkGrid"></div>
-    </div>
-  </section>
+[데이터]
+{json.dumps(snapshot, ensure_ascii=False)}
 
-  <section id="t3" class="panel">
-    <div class="g3" id="scenarios"></div>
-  </section>
-
-  <section id="t4" class="panel">
-    <div class="g3">
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">VIX 내재 변동성 계산기</div>
-        <div class="sub">VIX: <b id="vDisp"></b></div>
-        <input type="range" id="vRng" min="10" max="50" step="0.01" />
-        <div class="sub">S&amp;P 500 기준가</div>
-        <input type="number" id="spxIn" step="0.01" />
-        <div class="res">
-          <div><div class="sub">일간 예상(1σ)</div><b id="vDay"></b></div>
-          <div><div class="sub">주간 예상(1σ)</div><b id="vWk"></b></div>
-          <div><div class="sub">월간 예상</div><b id="vMo"></b></div>
-          <div><div class="sub">일간 레인지</div><b id="vRg" style="font-size:.82rem"></b></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">장단기 금리차 계산기</div>
-        <div class="sub">10Y: <b id="y10D"></b></div><input type="range" id="y10R" min="2" max="6.5" step="0.01" />
-        <div class="sub">2Y: <b id="y2D"></b></div><input type="range" id="y2R" min="2" max="6.5" step="0.01" />
-        <div class="sub">3M: <b id="y3mD"></b></div><input type="range" id="y3mR" min="2" max="6.5" step="0.01" />
-        <div class="res">
-          <div><div class="sub">10Y - 2Y</div><b id="sp102"></b></div>
-          <div><div class="sub">10Y - 3M</div><b id="sp103"></b></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="ctitle" style="margin-bottom:8px">투자 심리 · 추세 진단</div>
-        <div class="sub">공포·탐욕 점수: <b id="fgD"></b></div><input type="range" id="fgR" min="0" max="100" step="1" />
-        <div class="sub">200일선 이격(%): <b id="maD"></b></div><input type="range" id="maR" min="-15" max="15" step="0.1" />
-        <div class="today" id="sentMsg"></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="t5" class="panel">
-    <div class="card">
-      <div class="ctitle" style="margin-bottom:8px">14대 핵심 용어 사전 (당일 확정치 대입)</div>
-      <input type="text" id="gSearch" placeholder="용어 검색 (예: VIX, 200일선, RSI, 장단기 금리차...)" />
-      <div id="gList"></div>
-    </div>
-  </section>
-</div>
-
-<script>
-const D = __DATA_JSON__;
-const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits:2});
-const sgn = n => (n > 0 ? '+' : '') + n.toFixed(2) + '%';
-const cls = (n, inv=false) => (inv ? n <= 0 : n >= 0) ? 'up' : 'dn';
-
-document.getElementById('metaLine').textContent = `확정 거래일: ${D.trade_date} 미 정규장 마감 | 자동 갱신: ${D.updated_kst}`;
-
-const kpis = [
-  ['S&P 500', fmt(D.indices['^GSPC'].last), sgn(D.indices['^GSPC'].pct), cls(D.indices['^GSPC'].pct)],
-  ['나스닥 종합', fmt(D.indices['^IXIC'].last), sgn(D.indices['^IXIC'].pct), cls(D.indices['^IXIC'].pct)],
-  ['다우존스', fmt(D.indices['^DJI'].last), sgn(D.indices['^DJI'].pct), cls(D.indices['^DJI'].pct)],
-  ['러셀 2000', fmt(D.indices['^RUT'].last), sgn(D.indices['^RUT'].pct), cls(D.indices['^RUT'].pct)],
-  ['반도체(SOX)', fmt(D.indices['^SOX'].last), sgn(D.indices['^SOX'].pct), cls(D.indices['^SOX'].pct)],
-  ['미 국채 10Y', D.treasury.y10.toFixed(2)+'%', `2Y ${D.treasury.y2.toFixed(2)}%`, 'wn'],
-  ['VIX 변동성', D.indices['^VIX'].last.toFixed(2), sgn(D.indices['^VIX'].pct), cls(D.indices['^VIX'].pct, true)],
-  ['공포·탐욕', D.fg.score, D.fg.rating, D.fg.score <= 40 ? 'dn' : (D.fg.score >= 60 ? 'up' : 'wn')]
-];
-document.getElementById('kpiBar').innerHTML = kpis.map(k =>
-  `<div class="kpi"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="chg ${k[3]}">${k[2]}</div></div>`
-).join('');
-
-let chTr, chIdx, chSec, chBr, yMode='curve', iMode='daily', sFil='all';
-const tc = () => {
-  const dk = document.documentElement.dataset.theme === 'dark';
-  return {t: dk?'#cbd5e1':'#334155', g: dk?'rgba(148,163,184,.14)':'rgba(15,23,42,.08)', up:'#22c55e', dn:'#ef4444', ac:'#38bdf8', wn:'#f59e0b'};
-};
-
-function drawTr(){
-  const c = tc(); if(chTr) chTr.destroy();
-  const ds = yMode === 'curve'
-    ? D.treasury.dates.slice(-2).map((d,i)=>({label:d, data:D.treasury.curves[d], borderColor:i===1?c.ac:c.wn, borderWidth:i===1?3:2, tension:.25}))
-    : [{label:'10Y',data:D.treasury.dates.map(d=>D.treasury.curves[d][5]),borderColor:c.ac},{label:'2Y',data:D.treasury.dates.map(d=>D.treasury.curves[d][3]),borderColor:c.wn},{label:'3M',data:D.treasury.dates.map(d=>D.treasury.curves[d][1]),borderColor:c.dn}];
-  chTr = new Chart(document.getElementById('cTr'), {type:'line', data:{labels: yMode==='curve'?D.treasury.maturities:D.treasury.dates, datasets:ds}, options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}},plugins:{legend:{labels:{color:c.t}}}}});
-}
-function drawIdx(){
-  const c = tc(); if(chIdx) chIdx.destroy();
-  const ks = Object.keys(D.indices);
-  const vals = ks.map(k => iMode==='daily'?D.indices[k].pct:D.indices[k].wk);
-  chIdx = new Chart(document.getElementById('cIdx'), {type:'bar', data:{labels:ks.map(k=>D.indices[k].name), datasets:[{data:vals, backgroundColor:vals.map(v=>v>=0?c.up:c.dn), borderRadius:5}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}}}});
-}
-function drawSec(){
-  const c = tc(); if(chSec) chSec.destroy();
-  const arr = D.sectors.filter(s => sFil==='all' || (sFil==='up'&&s.val>0) || (sFil==='down'&&s.val<0) || s.cat===sFil);
-  chSec = new Chart(document.getElementById('cSec'), {type:'bar', data:{labels:arr.map(s=>`${s.name}(${s.ticker})`), datasets:[{data:arr.map(s=>s.val), backgroundColor:arr.map(s=>s.val>=0?c.up:c.dn), borderRadius:5}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:c.t},grid:{color:c.g}},y:{ticks:{color:c.t},grid:{color:c.g}}}}});
-}
-function drawBr(){
-  const c = tc(); if(chBr) chBr.destroy();
-  const upN = D.sectors.filter(s=>s.val>0).length, dnN = D.sectors.length - upN;
-  chBr = new Chart(document.getElementById('cBr'), {type:'doughnut', data:{labels:[`상승 섹터 (${upN})`,`하락 섹터 (${dnN})`], datasets:[{data:[upN,dnN], backgroundColor:[c.up,c.dn], borderWidth:0}]}, options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:c.t}}}}});
-}
-
-const topS = D.sectors[0], botS = D.sectors[D.sectors.length-1];
-const sp102Val = Math.round((D.treasury.y10 - D.treasury.y2)*100);
-document.getElementById('autoSummary').innerHTML = `
-  <div class="term"><b>지수 흐름</b><br>S&amp;P 500 ${sgn(D.indices['^GSPC'].pct)}, 나스닥 ${sgn(D.indices['^IXIC'].pct)}, 반도체(SOX) ${sgn(D.indices['^SOX'].pct)} 마감.</div>
-  <div class="term"><b>주도·약세 섹터</b><br>강세 1위: <span class="up">${topS.name} (${sgn(topS.val)})</span> / 약세: <span class="dn">${botS.name} (${sgn(botS.val)})</span>.</div>
-  <div class="term"><b>금리·변동성 체크</b><br>미 국채 10Y ${D.treasury.y10.toFixed(2)}% (10Y-2Y ${sp102Val>=0?'+':''}${sp102Val}bp), VIX ${D.indices['^VIX'].last.toFixed(2)}, 공포·탐욕 ${D.fg.score}(${D.fg.rating}).</div>
-`;
-
-document.getElementById('gauges').innerHTML = `
-  <div class="gauge"><div class="gmeta"><span>S&amp;P 500 vs 200일선 (${fmt(D.spx_ma200)})</span><span class="${cls(D.spx_ma_gap)}">${sgn(D.spx_ma_gap)}</span></div><div class="track"><div class="fill" style="width:${Math.min(100,Math.max(5,50+D.spx_ma_gap*4))}%;background:${D.spx_ma_gap>=0?'var(--up)':'var(--dn)'}"></div></div></div>
-  <div class="gauge"><div class="gmeta"><span>S&amp;P 500 RSI(14)</span><span>${D.spx_rsi}</span></div><div class="track"><div class="fill" style="width:${D.spx_rsi}%;background:var(--acc)"></div></div></div>
-`;
-
-function renderStk(f='all'){
-  const arr = f==='all'?D.stocks:D.stocks.filter(s=>s.cat===f);
-  document.getElementById('stkGrid').innerHTML = arr.map(s=>`<div class="scard"><div style="display:flex;justify-content:space-between"><b>${s.ticker}</b><b class="${cls(s.pct)}">${sgn(s.pct)}</b></div><div class="sub">${s.name} · $${fmt(s.price)}</div></div>`).join('');
-}
-
-document.getElementById('scenarios').innerHTML = `
-  <div class="card"><div class="ctitle up">강세 시나리오</div><p class="sub" style="margin-top:8px">S&amp;P 500 200일선(${fmt(D.spx_ma200)}) 상회 안착 및 VIX 20 하향 안정 시 기술·반도체 추세 추종 유리.</p></div>
-  <div class="card"><div class="ctitle wn">중립·혼조 시나리오</div><p class="sub" style="margin-top:8px">10년물 금리 ${D.treasury.y10.toFixed(2)}% 부근 등락 및 섹터 순환매 지속 시 추격 매수 자제·분할 대응.</p></div>
-  <div class="card"><div class="ctitle dn">경계 시나리오</div><p class="sub" style="margin-top:8px">VIX 25 돌파 또는 200일선 하방 이격 확대 시 레버리지 ETF 변동성 끌림 주의·현금 비중 확보.</p></div>
-`;
-
-const terms = [
-  ['Par Yield', '미 재무부 공식 만기별 기준 국채 수익률', `10Y ${D.treasury.y10}%, 2Y ${D.treasury.y2}%`],
-  ['장단기 금리차(10Y-2Y)', '10년물과 2년물 국채 금리 차이', `${sp102Val>=0?'+':''}${sp102Val}bp`],
-  ['VIX 지수', 'S&P 500 옵션 기반 30일 예상 변동성', `${D.indices['^VIX'].last} (일간 ±${(D.indices['^VIX'].last/15.87).toFixed(2)}%)`],
-  ['CNN 공포·탐욕', '7개 지표로 산출한 0~100 투자 심리', `${D.fg.score}점 (${D.fg.rating})`],
-  ['200일 이동평균선', '기관의 장기 강세·약세 분기 추세선', `S&P 500 기준 ${fmt(D.spx_ma200)} (이격 ${sgn(D.spx_ma_gap)})`],
-  ['RSI(14)', '14일 상대강도지수 (30 이하 과매도, 70 이상 과매수)', `S&P 500 RSI ${D.spx_rsi}`],
-  ['SOX 지수', '글로벌 핵심 반도체 30개 기업 지수', `${fmt(D.indices['^SOX'].last)} (${sgn(D.indices['^SOX'].pct)})`],
-  ['시장폭(Breadth)', '전체 상승·하락 참여 비중으로 보는 내부 체력', `11개 섹터 중 ${D.sectors.filter(s=>s.val>0).length}개 상승`],
-  ['러셀 2000', '미국 중소형주 2,000개 지수 (금리 민감)', `${fmt(D.indices['^RUT'].last)} (${sgn(D.indices['^RUT'].pct)})`],
-  ['방어 섹터', '경기 변동에 둔감한 필수소비·헬스케어·유틸리티', `최상위 섹터 ${topS.name}(${sgn(topS.val)})`],
-  ['변동성 끌림', '횡보·급등락장에서 레버리지 ETF 수익률이 녹는 현상', `TQQQ ${sgn(D.stocks.find(s=>s.ticker==='TQQQ').pct)}, SOXL ${sgn(D.stocks.find(s=>s.ticker==='SOXL').pct)}`],
-  ['1σ 일간 레인지', 'VIX ÷ √252로 추정한 68% 확률 하루 등락폭', `±${(D.indices['^VIX'].last/15.87).toFixed(2)}%`],
-  ['플래트닝', '장단기 금리차가 좁아지는 채권 곡선 형태', `10Y-3M ${Math.round((D.treasury.y10-D.treasury.y3m)*100)}bp`],
-  ['주간 모멘텀', '최근 5거래일 누적 방향성', `S&P 500 5일 ${sgn(D.indices['^GSPC'].wk)}`]
-];
-function renderGloss(q=''){
-  const f = q.toLowerCase();
-  document.getElementById('gList').innerHTML = terms.filter(t=>!f||t[0].toLowerCase().includes(f)||t[1].includes(f)).map(t=>`<div class="term"><b>${t[0]}</b><div class="sub">${t[1]}</div><div class="today">당일 반영: ${t[2]}</div></div>`).join('');
-}
-
-// Calculators init
-document.getElementById('vRng').value = D.indices['^VIX'].last;
-document.getElementById('spxIn').value = D.indices['^GSPC'].last;
-document.getElementById('y10R').value = D.treasury.y10;
-document.getElementById('y2R').value = D.treasury.y2;
-document.getElementById('y3mR').value = D.treasury.y3m;
-document.getElementById('fgR').value = D.fg.score;
-document.getElementById('maR').value = D.spx_ma_gap;
-
-function upCalc(){
-  const v = +vRng.value, spx = +spxIn.value || D.indices['^GSPC'].last;
-  vDisp.textContent = v.toFixed(2);
-  const d = v/Math.sqrt(252);
-  vDay.textContent = '±'+d.toFixed(2)+'%';
-  vWk.textContent = '±'+(v/Math.sqrt(52)).toFixed(2)+'%';
-  vMo.textContent = '±'+(v/Math.sqrt(12)).toFixed(2)+'%';
-  vRg.textContent = `${Math.round(spx*(1-d/100)).toLocaleString()} ~ ${Math.round(spx*(1+d/100)).toLocaleString()}`;
-  y10D.textContent = (+y10R.value).toFixed(2)+'%';
-  y2D.textContent = (+y2R.value).toFixed(2)+'%';
-  y3mD.textContent = (+y3mR.value).toFixed(2)+'%';
-  sp102.textContent = Math.round((+y10R.value - +y2R.value)*100)+' bp';
-  sp103.textContent = Math.round((+y10R.value - +y3mR.value)*100)+' bp';
-  fgD.textContent = fgR.value; maD.textContent = (+maR.value).toFixed(2)+'%';
-  sentMsg.textContent = (+fgR.value <= 25 && +maR.value < 0) ? '극단적 공포 + 장기 추세 하회: 분할 관심권이나 변동성 관리 우선.' : (+fgR.value >= 75 ? '과열 경계 구간: 차익 실현 점검.' : '중립·추세 확인 구간: 비중 유지.');
-}
-
-document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tab-btn,.panel').forEach(e=>e.classList.remove('active'));
-  b.classList.add('active'); document.getElementById(b.dataset.t).classList.add('active');
-});
-ycBtn.onclick=()=>{yMode='curve';ycBtn.classList.add('active');ysBtn.classList.remove('active');drawTr();};
-ysBtn.onclick=()=>{yMode='series';ysBtn.classList.add('active');ycBtn.classList.remove('active');drawTr();};
-idDaily.onclick=()=>{iMode='daily';idDaily.classList.add('active');idWk.classList.remove('active');drawIdx();};
-idWk.onclick=()=>{iMode='wk';idWk.classList.add('active');idDaily.classList.remove('active');drawIdx();};
-document.querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-sf]').forEach(x=>x.classList.remove('active'));b.classList.add('active');sFil=b.dataset.sf;drawSec();});
-document.querySelectorAll('[data-stf]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-stf]').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderStk(b.dataset.stf);});
-gSearch.oninput = e => renderGloss(e.target.value);
-[vRng,spxIn,y10R,y2R,y3mR,fgR,maR].forEach(el=>el.oninput=upCalc);
-themeBtn.onclick=()=>{const dk=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dk?'light':'dark';themeBtn.textContent=dk?'🌙 다크':'☀️ 라이트';drawTr();drawIdx();drawSec();drawBr();};
-
-drawTr(); drawIdx(); drawSec(); drawBr(); renderStk(); renderGloss(); upCalc();
-</script>
-</body>
-</html>
+반드시 아래 JSON 스키마만 출력하세요:
+{{
+  "headline": "당일 시장을 관통하는 핵심 한 줄 요약 (50자 내외)",
+  "drivers": [
+    {{"title": "핵심 원인 제목 1", "detail": "구체적 수치와 뉴스를 연결한 2~3문장 해설", "type": "up|down|warn"}},
+    {{"title": "핵심 원인 제목 2", "detail": "...", "type": "up|down|warn"}},
+    {{"title": "핵심 원인 제목 3", "detail": "...", "type": "up|down|warn"}},
+    {{"title": "핵심 원인 제목 4", "detail": "...", "type": "up|down|warn"}}
+  ],
+  "calendar": [
+    {{"date": "MM/DD (요일)", "event": "향후 1~2주 내 핵심 경제지표/FOMC/실적 일정", "importance": "높음|중간", "note": "시장 관전 포인트"}}
+  ],
+  "scenarios": [
+    {{"title": "시나리오 A: 강세", "prob": "30%", "trigger": "발동 조건", "points": ["관전 포인트 1", "대응 전략 2"]}},
+    {{"title": "시나리오 B: 혼조", "prob": "45%", "trigger": "발동 조건", "points": ["관전 포인트 1", "대응 전략 2"]}},
+    {{"title": "시나리오 C: 경계", "prob": "25%", "trigger": "발동 조건", "points": ["관전 포인트 1", "대응 전략 2"]}}
+  ],
+  "stock_notes": {{
+    "NVDA": "한 줄 요약", "AMD": "한 줄 요약", "AVGO": "한 줄 요약", "MU": "한 줄 요약",
+    "GOOGL": "한 줄 요약", "MSFT": "한 줄 요약", "AAPL": "한 줄 요약", "META": "한 줄 요약",
+    "ORCL": "한 줄 요약", "TSLA": "한 줄 요약", "TQQQ": "한 줄 요약", "SOXL": "한 줄 요약"
+  }}
+}}
 """
+        for model_id in ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-4-hydrogen"]:
+            try:
+                resp = client.models.generate_content(
+                    model=model_id,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.3,
+                    ),
+                )
+                parsed = json.loads(resp.text)
+                parsed["ai_enabled"] = True
+                parsed["model"] = model_id
+                print(f"[INFO] AI commentary generated via {model_id}")
+                return parsed
+            except Exception as me:
+                print(f"[WARN] Model {model_id} failed: {me}")
+    except Exception as e:
+        print(f"[WARN] Gemini SDK error: {e}")
+
+    return fallback
+
+
+def evaluate_and_notify(trade_date, meta, treasury, fg, spx_ma_gap, spx_rsi, ai):
+    alerts_cfg = {"send_daily_briefing": True, "dashboard_url": "", "rules": []}
+    if os.path.exists("alerts.json"):
+        try:
+            with open("alerts.json", "r", encoding="utf-8") as f:
+                alerts_cfg = json.load(f)
+        except Exception as e:
+            print(f"[WARN] alerts.json parse error: {e}")
+
+    metric_values = {k: v["last"] for k, v in meta.items()}
+    metric_values.update({
+        "US10Y": treasury["y10"],
+        "US2Y": treasury["y2"],
+        "SPREAD_10_2": treasury["spread_10_2"],
+        "VIX": meta.get("^VIX", {}).get("last", 0),
+        "FEAR_GREED": fg["score"],
+        "SPX_MA200_GAP": spx_ma_gap,
+        "SPX_RSI": spx_rsi,
+    })
+
+    triggered = []
+    for r in alerts_cfg.get("rules", []):
+        tgt = r.get("target")
+        val = metric_values.get(tgt)
+        if val is None:
+            continue
+        op = r.get("op", "<=")
+        th = float(r.get("value", 0))
+        hit = (val <= th) if op == "<=" else (val >= th)
+        if hit:
+            triggered.append({**r, "current": val})
+
+    # 푸시 메시지 조립
+    spx = meta.get("^GSPC", {})
+    ixic = meta.get("^IXIC", {})
+    sox = meta.get("^SOX", {})
+    lines = [
+        f"[{trade_date} 마감] {ai.get('headline', '')}",
+        f"S&P {spx.get('last',0):,.2f} ({spx.get('pct',0):+.2f}%) | 나스닥 {ixic.get('pct',0):+.2f}% | SOX {sox.get('pct',0):+.2f}%",
+        f"10Y {treasury['y10']:.2f}% | VIX {metric_values['VIX']:.2f} | 공포탐욕 {fg['score']}",
+    ]
+    if triggered:
+        lines.append("")
+        lines.append(f"🚨 알림 발동 ({len(triggered)}건):")
+        for t in triggered:
+            lines.append(f"- [{t.get('tag','알림')}] {t['target']} 현재 {t['current']} ({t['op']} {t['value']}) · {t.get('memo','')}")
+    if alerts_cfg.get("dashboard_url"):
+        lines.append(f"\n대시보드: {alerts_cfg['dashboard_url']}")
+
+    msg = "\n".join(lines)
+    should_send = bool(triggered) or alerts_cfg.get("send_daily_briefing", False)
+
+    # 1) ntfy.sh 푸시 (무료 앱)
+    ntfy_topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if ntfy_topic and should_send:
+        try:
+            title = f"US Market ALERT ({len(triggered)})" if triggered else f"US Market Daily ({trade_date})"
+            requests.post(
+                f"https://ntfy.sh/{ntfy_topic}",
+                data=msg.encode("utf-8"),
+                headers={
+                    "Title": title,
+                    "Priority": "high" if triggered else "default",
+                    "Click": alerts_cfg.get("dashboard_url", ""),
+                },
+                timeout=10,
+            )
+            print("[INFO] ntfy push sent")
+        except Exception as e:
+            print(f"[WARN] ntfy failed: {e}")
+
+    # 2) Telegram 봇 푸시 (선택)
+    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if tg_token and tg_chat and should_send:
+        try:
+            requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                json={"chat_id": tg_chat, "text": msg},
+                timeout=10,
+            )
+            print("[INFO] Telegram push sent")
+        except Exception as e:
+            print(f"[WARN] Telegram failed: {e}")
+
+    return alerts_cfg.get("rules", []), triggered
+
+
+def main():
+    meta, history, trade_date, spx_ma200, spx_ma_gap, spx_rsi = fetch_assets()
+    treasury = fetch_treasury(meta)
+    fg = fetch_fear_greed()
+    if fg["history"]:
+        history["CNN_FG"] = fg["history"]
+    headlines = fetch_news_headlines()
+    ai = generate_ai_analysis(trade_date, meta, treasury, fg, spx_ma200, spx_ma_gap, spx_rsi, headlines)
+    default_rules, triggered = evaluate_and_notify(trade_date, meta, treasury, fg, spx_ma_gap, spx_rsi, ai)
+
+    payload = {
+        "updated_kst": NOW_KST,
+        "trade_date": trade_date or datetime.now().strftime("%Y-%m-%d"),
+        "meta": meta,
+        "history": history,
+        "spx_ma200": spx_ma200,
+        "spx_ma_gap": spx_ma_gap,
+        "spx_rsi": spx_rsi,
+        "treasury": treasury,
+        "fg": {"score": fg["score"], "rating": fg["rating"]},
+        "news": headlines[:10],
+        "ai": ai,
+        "default_alerts": default_rules,
+        "triggered_server": triggered,
+    }
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    print("data.json generated:", payload["trade_date"])
+
 
 if __name__ == "__main__":
-    data = collect_all()
-    html = HTML_TEMPLATE.replace("__DATA_JSON__", json.dumps(data, ensure_ascii=False))
-    with open("index.html", "w", encoding="utf-8") as f:
-        f.write(html)
-    print("Dashboard generated successfully:", data["trade_date"])
+    main()
