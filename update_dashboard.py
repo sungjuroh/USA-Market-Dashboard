@@ -74,6 +74,7 @@ ASSETS = [
     ("SOXS", "반도체 -3배 인버스", "etf"),
     ("UPRO", "S&P500 3배 ETF", "etf"),
     ("QLD", "나스닥100 2배 ETF", "etf"),
+    ("USD", "반도체 2배 ETF", "etf"),
     ("SCHD", "미국 배당성장 ETF", "etf"),
     ("JEPI", "커버드콜 고배당 ETF", "etf"),
     ("TLT", "미 국채 20년+ ETF", "etf"),
