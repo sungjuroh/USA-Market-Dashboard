@@ -181,7 +181,7 @@ DEFENSIVE_SECTORS = {"XLP", "XLV", "XLRE", "XLU"}
 
 
 def safe_filename(sym):
-    return re.sub(r"[^A-Za-z0-9_]", "_", sym)
+    return "s_" + re.sub(r"[^A-Za-z0-9]", "_", sym)
 
 
 def calc_rsi(series, period=14):
